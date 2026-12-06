@@ -1,5 +1,6 @@
-// `bun scripts/ui-fixture.ts <data dir> [rows]`: writes a synthetic screen of `rows` pairs
-// (default 10,000) into <data dir>/app.db, to try the table at size with
+// `bun scripts/ui-fixture.ts <data dir> [rows]`: writes a synthetic screen of about `rows`
+// cointegrated pairs (default 10,000) among ten times as many tested into <data dir>/app.db,
+// to try the table at size with
 // `DATA_DIR=<data dir> bun run dev`. Never point it at your real data directory: it replaces
 // today's screen there.
 import { mkdirSync } from "node:fs";
@@ -15,7 +16,7 @@ if (!dir) {
   process.exit(1);
 }
 mkdirSync(dir, { recursive: true });
-const pairs = fixtureRows(Number(size));
+const pairs = fixtureRows(Number(size) * 10, { cointegrated: 0.1 });
 const universe = [...new Set(pairs.flatMap((p) => [p.symbolA, p.symbolB]))].sort();
 const db = openDb(join(dir, "app.db"));
 saveScreen(db, {
@@ -30,4 +31,5 @@ saveScreen(db, {
   pairs,
 });
 db.close();
-console.log(`wrote ${pairs.length} pairs of ${universe.length} coins to ${join(dir, "app.db")}`);
+const listed = pairs.filter((p) => p.pAdjusted < 0.05).length;
+console.log(`wrote ${listed} cointegrated of ${pairs.length} pairs tested, ${universe.length} coins, to ${join(dir, "app.db")}`);

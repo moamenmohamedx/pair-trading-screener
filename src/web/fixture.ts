@@ -1,11 +1,14 @@
 // Synthetic screen rows for the speed test and `scripts/ui-fixture.ts`: deterministic, with
-// scores from score.ts, so the table can be tried at 10,000 rows without a refresh. Every row
-// is cointegrated (adjusted p-value below 0.05), as the screen lists only those.
+// scores from score.ts, so the table can be tried at 10,000 rows without a refresh.
 import type { PairRow } from "../server/screen";
 import { relationshipScore } from "../stats/score";
 
-/** `n` pairs of made-up coins, sorted as the server sends them (largest |stretch| first). */
-export function fixtureRows(n: number, seed = 1): PairRow[] {
+/**
+ * `n` pairs of made-up coins, sorted as the server sends them (largest |stretch| first). About
+ * `cointegrated` of them (all, by default, as the screen lists only those) have an adjusted
+ * p-value below 0.05.
+ */
+export function fixtureRows(n: number, { seed = 1, cointegrated = 1 } = {}): PairRow[] {
   let state = seed >>> 0;
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -16,7 +19,7 @@ export function fixtureRows(n: number, seed = 1): PairRow[] {
   const rows: PairRow[] = [];
   for (let i = 0; i < coins && rows.length < n; i++) {
     for (let j = i + 1; j < coins && rows.length < n; j++) {
-      const pAdjusted = 0.05 * random() ** 2;
+      const pAdjusted = random() < cointegrated ? 0.05 * random() ** 2 : 0.05 + 0.95 * random();
       const pValue = pAdjusted * random();
       const beta = (random() - 0.3) * 10 ** (4 * random() - 2);
       const halves: PairRow["halves"] = [
