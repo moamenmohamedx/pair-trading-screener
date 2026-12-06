@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PairRow, Screen } from "../server/screen";
 import { filterRows } from "./filter";
+import { formatHedgeRatio } from "./format";
 
 // Every column, named once with the PRD's plain-English words and a one-line hover hint
 // written for someone who is not a statistician. `full` is the stored value shown on hover.
@@ -18,8 +19,8 @@ const COLUMNS: { label: string; hint: string; show: (p: PairRow) => string; full
   },
   {
     label: "Hedge ratio",
-    hint: "For every $1 of coin A, the matching amount of coin B.",
-    show: (p) => p.beta.toPrecision(4),
+    hint: "For every 1 coin of A, about this many coins of B.",
+    show: (p) => formatHedgeRatio(p.beta),
     full: (p) => String(p.beta),
   },
   {

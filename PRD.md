@@ -33,7 +33,7 @@ The app shows these names. The statistical name and method are shown on the pair
 | Shown as | Means | Statistical name |
 |---|---|---|
 | **Stretch** | How far apart the pair is right now compared with its normal gap. 2 or more (either sign) means unusually far. | Spread z-score |
-| **Hedge ratio** | For every $1 of coin A, the matching amount of coin B. | β (OLS hedge ratio) |
+| **Hedge ratio** | For every 1 coin of A, about this many coins of B. | β (OLS hedge ratio) |
 | **Days to half-close** | The usual number of days for the gap to close halfway. | Half-life of mean reversion |
 | **Relationship score** | 0–10: how real, lasting and useful the relationship is (see below). | Composite of the four checks below |
 | **Label** | Strong, Moderate or Weak, read off the score. | — |
