@@ -20,8 +20,8 @@
 - `src/server/db.ts`: the SQLite file and its tables (schema changes are additive), and `EVENT_TYPES`.
 - `src/server/main.ts`: production entry; `PORT`, `DATA_DIR` (default `data/`).
 - `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear instruments-info and tickers for the universe, daily klines for closes). The universe is trading USDT perpetuals on crypto only (Bybit's stock, ETF, commodity and forex perpetuals are left out by their `symbolType`), ranked by 24-hour turnover. It returns data or a typed failure, never throws into a route.
-- `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment (Benjamini–Hochberg), z-score, half-life, the relationship score. One module per concept, each with its own test against the reference answers.
-- `src/server/screen.ts`: runs a screen: universe -> closes -> every pair through `src/stats/` -> stored results.
+- `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment (Benjamini–Hochberg, `fdr.ts`), z-score, half-life (`halflife.ts`), the relationship score with its label and the setup rule (`score.ts`), and one pair through all of them (`pair.ts`). One module per concept, each with its own test against the reference answers.
+- `src/server/screen.ts`: runs a screen: universe -> closes (stored ones reused, only missing days fetched) -> every pair through `src/stats/` -> the adjusted p-value and score across all pairs -> stored results.
 - `src/web/`: the React UI. `App.tsx` holds the screener table; the pair detail view arrives in Phase 3.
 - `reference/`: `generate.py` and the JSON reference answers it writes (`cases.json`), which are committed, plus `answers.ts`, which loads them and holds the tolerance for the tests. Fixed input series live in the JSON too.
 - `scripts/stats.ts`: the bet's command; prints the same five lines with an empty database. `scripts/dev.ts`: the dev servers.
@@ -44,7 +44,7 @@
 
 ## Boundaries
 - No secrets: Bybit's public market data needs no key. There is no `.env` beyond `PORT` and `DATA_DIR`.
-- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. A refresh that cannot screen the full number of coins (20 in Phase 1) is a failure too, and saves nothing. Requests to Bybit time out after 10 seconds each and respect Bybit's rate limits; the server itself has no idle timeout, because a refresh takes longer than Bun's default 10 seconds.
+- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. A refresh that cannot screen the full number of coins (100) is a failure too, and saves nothing. Requests to Bybit time out after 10 seconds each and respect Bybit's rate limits; the server itself has no idle timeout, because a refresh takes longer than Bun's default 10 seconds.
 - Tests never call Bybit: the client is replaced with a fake that serves fixed closes.
 - Local only: the server binds to `127.0.0.1`; no auth, because it is single user on localhost.
 

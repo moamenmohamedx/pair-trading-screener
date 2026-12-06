@@ -7,6 +7,21 @@ import { dirname } from "node:path";
 export const EVENT_TYPES = ["screen_completed"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
+const PHASE_2_COLUMNS = [
+  ["p_value_adj", "REAL"],
+  ["half_life", "REAL"],
+  ["h1_p_value", "REAL"],
+  ["h1_beta", "REAL"],
+  ["h2_p_value", "REAL"],
+  ["h2_beta", "REAL"],
+  ["score_real", "INTEGER"],
+  ["score_held", "INTEGER"],
+  ["score_speed", "INTEGER"],
+  ["score_steady", "INTEGER"],
+  ["score", "INTEGER"],
+  ["label", "TEXT"],
+] as const;
+
 // One SQLite file holds the app's data. Tables are created here, and schema changes
 // are additive: add a table or a column, never drop or rename one.
 export function openDb(path: string): Database {
@@ -47,6 +62,13 @@ export function openDb(path: string): Database {
     z_score REAL NOT NULL,
     used_lag INTEGER NOT NULL
   );`);
+  // Added in Phase 2: the adjusted p-value, days to half-close (null when the spread does not
+  // revert), each half's p-value and beta, and the relationship score with its four checks.
+  // Nullable, because Phase 1 rows have none of them.
+  const has = new Set((db.query("PRAGMA table_info(pair_results)").all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of PHASE_2_COLUMNS) {
+    if (!has.has(name)) db.exec(`ALTER TABLE pair_results ADD COLUMN ${name} ${type}`);
+  }
   return db;
 }
 
