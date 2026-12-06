@@ -1,0 +1,35 @@
+// A fake Bybit for tests: fixed closes, no network. Tests never call Bybit.
+import type { MarketData } from "./bybit";
+
+/** A coin's closes (oldest first, the last one on `lastDay`), or the reason its fetch fails. */
+export type FakeCoin = number[] | string;
+
+export function fakeMarket(universe: string[] | string, coins: Record<string, FakeCoin>, lastDay: string): MarketData {
+  const lastMs = Date.parse(lastDay);
+  return {
+    async universe() {
+      return typeof universe === "string" ? { ok: false, reason: universe } : { ok: true, data: universe };
+    },
+    async dailyCloses(symbol) {
+      const coin = coins[symbol];
+      if (coin === undefined) throw new Error(`the fake has no coin ${symbol}`);
+      if (typeof coin === "string") return { ok: false, reason: coin };
+      const data = coin.map((close, i) => ({
+        day: new Date(lastMs - (coin.length - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+        close,
+      }));
+      return { ok: true, data };
+    },
+  };
+}
+
+/** A positive price-like random walk, the same for the same seed. */
+export function walk(seed: number, length: number, start = 100): number[] {
+  let state = seed;
+  let price = start;
+  return Array.from({ length }, () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    price += state / 2147483648 - 0.5;
+    return price;
+  });
+}

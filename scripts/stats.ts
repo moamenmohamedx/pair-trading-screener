@@ -1,12 +1,21 @@
-// `bun run stats`: prints the PRD's bet signal. Phase 1 replaces the numbers with the bet's own,
-// keeping two rules: it prints the same format whether or not any data exists yet (zeros on a
-// fresh clone), and it reads event names from EVENT_TYPES rather than typing them.
+// `bun run stats`: prints the PRD's bet signal, always the same five lines. With no database
+// (a fresh clone) it prints none, zeros and n/a, and does not create one.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { EVENT_TYPES, countEvents, openDb } from "../src/server/db";
+import { openDb } from "../src/server/db";
+import { latestScreen, type Screen } from "../src/server/screen";
 
 const path = join(process.env.DATA_DIR ?? "data", "app.db");
-const counts = existsSync(path)
-  ? countEvents(openDb(path))
-  : Object.fromEntries(EVENT_TYPES.map((t) => [t, 0]));
-for (const type of EVENT_TYPES) console.log(`${type} ${counts[type]}`);
+let screen: Screen | null = null;
+if (existsSync(path)) {
+  const db = openDb(path);
+  screen = latestScreen(db);
+  db.close();
+}
+console.log(`screen_date: ${screen?.dataDate ?? "none"}`);
+console.log(`pairs_screened: ${screen?.pairs.length ?? 0}`);
+// Phase 2 fills these two from the Strong label, which does not exist yet.
+console.log("pairs_strong: 0");
+console.log("setups_last_7_days: 0");
+// Phase 4's reversion check fills this.
+console.log("reversion_flagged_vs_random: n/a");
