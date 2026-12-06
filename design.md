@@ -8,7 +8,7 @@ The interface is a **professional trading terminal**: dark, dense, calm and fast
 2. **Calm, not loud.** One accent colour. Green and red carry only one meaning, the direction of the stretch, and nothing else. No gradients, no glow, no decoration that carries no information.
 3. **Numbers are the interface.** Every number is aligned, tabular and readable at a glance. Units and meaning are one hover away, in plain English.
 4. **Dense but breathable.** Many rows fit on screen, but each row reads cleanly: a clear rhythm, quiet dividers, strong alignment.
-5. **Instant.** Filtering, sorting and search respond within 50 ms, with no visible wait, even at 4,950 rows. Refresh shows real progress, not a frozen page.
+5. **Instant.** Filtering, sorting and search respond within 50 ms, with no visible wait, even at 10,000 rows. Refresh shows real progress, not a frozen page.
 6. **Honest states.** Loading, empty, error, stale data and skipped coins each have a designed state that says what happened and what to do.
 
 ## Tokens
@@ -49,13 +49,13 @@ At 1280 × 800, from the top:
 
 1. **Top bar** (48 px).
    - Left: product name.
-   - Centre: the data date, the lookback window and the universe ("100 coins · 4,950 pairs · 180 days · closes to 5 Dec 2026"). When the data date is older than the latest daily close, it is shown in `warn` with "stale".
+   - Centre: the data date, the lookback window and the universe ("546 coins · 148,785 pairs tested · 1,204 cointegrated · 180 days · closes to 5 Dec 2026"). When the data date is older than the latest daily close, it is shown in `warn` with "stale".
    - Right: **Refresh**, with live progress while running ("Fetching 37/100…", then "Testing pairs…").
-2. **Summary strip.** Four quiet stat tiles: Setups today, Strong pairs, Pairs screened, Skipped coins. Clicking a tile applies its filter. The Setups tile is the visual anchor (accent colour, largest number).
+2. **Summary strip.** Four quiet stat tiles: Setups today, Strong pairs, Cointegrated pairs (of pairs tested), Skipped coins. Clicking a tile applies its filter. The Setups tile is the visual anchor (accent colour, largest number).
 3. **Filter bar.**
    - The **Setups** preset as a toggle, minimum |stretch|, minimum score, label chips, days-to-half-close range and coin search.
    - Active filters show as removable chips with a "Clear all".
-   - The row count updates live ("Showing 7 of 4,950").
+   - The row count updates live ("Showing 7 of 1,204 cointegrated pairs"). Non-cointegrated pairs are never listed.
 4. **The table.** Fills the remaining height. The header is sticky; rows are virtualised.
 
 ## The table
@@ -105,4 +105,4 @@ At 1280 × 800, from the top:
 
 - **Screenshot check:** the product review opens the app at 1280 × 800 and at 1920 × 1080 and checks the layout, states and keyboard paths above. It attaches screenshots of the main screen, a filtered state and an empty state.
 - **Contrast check:** every token pair in use meets WCAG AA.
-- **Speed check:** with 4,950 rows loaded, typing in search, toggling Setups and sorting each update the table within 50 ms.
+- **Speed check:** with 10,000 rows loaded, typing in search, toggling Setups and sorting each update the table within 50 ms.

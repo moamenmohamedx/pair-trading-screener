@@ -58,6 +58,12 @@ Every pair gets a score made of four checks. The table shows the points each che
 
 The rules above are fixed and checked against the reference answers like every other number. Changing a cut-off is a PRD change the owner approves.
 
+## What the owner sees: only cointegrated pairs
+
+- The owner only cares about pairs with a real relationship. The screen lists **only cointegrated pairs**: pairs whose adjusted p-value (Benjamini–Hochberg, across every pair tested) is below 0.05, which are exactly the pairs with 4 points on "is the link real".
+- Every pair is still tested and stored. The adjustment needs all of them, and so does Phase 4's comparison with random pairs. Non-cointegrated pairs are never shown in the table.
+- The screen says how many pairs were tested and how many are shown ("148,785 pairs tested · 1,204 cointegrated"), so nothing is silently dropped.
+
 ## The bet
 
 - **Hypothesis:** If we ship the screener, the owner will find at least 3 statistically sound setups every week without doing the statistics themselves, because it tests every pair honestly and surfaces only the Strong, stretched ones.
@@ -75,7 +81,7 @@ The rules above are fixed and checked against the reference answers like every o
 
 ## Outcome
 
-- One refresh screens the top ~100 Bybit USDT perpetuals on daily bars and shows every pair with its relationship score and label, stretch, hedge ratio and days to half-close, all in plain English.
+- One refresh screens every Bybit USDT perpetual with at least 180 days of daily history (546 coins, about 149,000 pairs on 6 Dec 2026) and shows every cointegrated pair with its relationship score and label, stretch, hedge ratio and days to half-close, all in plain English.
 - The owner filters to the stretched, Strong pairs in one click ("Setups") or with filters for stretch, score, label, days to half-close and coin.
 - Opening a pair shows a one-sentence plain-English summary, its stretch history and how every number was calculated, and one click opens the spread on TradingView.
 - Every number matches an independent reference calculation, and the screener's flagged pairs can be compared with random pairs.
@@ -90,7 +96,7 @@ The rules above are fixed and checked against the reference answers like every o
 
 ## Acceptance
 
-- [ ] One refresh screens the top ~100 Bybit USDT perpetuals with at least 180 days of daily history and lists every pair.
+- [ ] One refresh screens every Bybit USDT perpetual with at least 180 days of daily history and lists every cointegrated pair; non-cointegrated pairs are tested but not shown.
 - [ ] The "Setups" preset (|stretch| ≥ 2 and label Strong) shows only pairs meeting both, sorted by |stretch|.
 - [ ] Every statistic shown (hedge ratio, test result, p-values, stretch, days to half-close) and every score point matches the reference answers within the stated tolerance.
 - [ ] Every column uses the plain-English names above, with the statistical name on the detail page.
@@ -128,20 +134,34 @@ The factory files one phase at a time. Each phase leaves the product working.
   - [ ] A full refresh of 100 coins finishes within 3 minutes on the owner's machine.
 - **Before Phase 2b is filed:** Phase 2 is merged, and pressing "Setups" on the owner's real screen returns a list (empty is acceptable if `pairs_strong` is above 0). The bet's 4-week window starts this day.
 
-### Phase 2b: A world-class interface
+### Phase 2b: Every coin, only the real pairs
+
+- **Proves:** the screener covers the whole Bybit market and shows the owner only what matters.
+- **Outcome:** Refresh screens every Bybit USDT perpetual that is trading and has at least 180 days of daily history (546 coins and about 149,000 pairs on 6 Dec 2026), not just the top 100. The table lists only cointegrated pairs, as defined in "What the owner sees".
+- **Acceptance:**
+  - [ ] The universe is every Bybit USDT linear perpetual with status Trading. Coins with fewer than 180 daily closes are listed as skipped with how many days they have; a failed fetch is listed as skipped with its reason.
+  - [ ] Every pair of the eligible coins is tested and stored, and the Benjamini–Hochberg adjustment runs across all of them.
+  - [ ] The table lists only pairs with adjusted p-value below 0.05; the screen shows "<n> pairs tested · <m> cointegrated".
+  - [ ] All existing filters, sorting and the Setups button work on the cointegrated pairs without a new refresh.
+  - [ ] The first full refresh of every coin finishes within 10 minutes on the owner's machine, and a refresh the next day, which fetches only the new day's closes, finishes within 3 minutes. Refresh shows its progress while it runs.
+  - [ ] Bybit's public rate limits are respected; a rate-limited request is retried, not counted as a failure.
+  - [ ] Every reference-answer test still passes, and the adjustment is checked against the reference answers on a fixed set of at least 1,000 pairs.
+- **Before Phase 2c is filed:** Phase 2b is merged, and a full refresh on the owner's machine lists only cointegrated pairs from every eligible coin.
+
+### Phase 2c: A world-class interface
 
 - **Proves:** the screener feels like a professional trading terminal: the owner sees today's answer at a glance, and every later screen is built on one design system.
-- **Outcome:** the screener is rebuilt to `design.md`. A top bar shows the data date and live refresh progress. A summary strip shows setups, Strong pairs, pairs screened and skipped coins. A filter bar has the Setups toggle and removable filter chips. The table is dark, dense and virtualised, with score bars, label pills, coloured stretch with ▲/▼, plain-English hover cards and full keyboard control. Every state (first run, refreshing, failed, empty, no setups, skipped) is designed.
+- **Outcome:** the screener is rebuilt to `design.md`. A top bar shows the data date and live refresh progress. A summary strip shows setups, Strong pairs, cointegrated pairs out of pairs tested, and skipped coins. A filter bar has the Setups toggle and removable filter chips. The table is dark, dense and virtualised, with score bars, label pills, coloured stretch with ▲/▼, plain-English hover cards and full keyboard control. Every state (first run, refreshing, failed, empty, no setups, skipped) is designed.
 - **Acceptance:**
   - [ ] The interface uses only the tokens, type and spacing in `design.md`, defined once as Tailwind v4 theme variables; no inline `style=` except computed widths.
   - [ ] The layout matches `design.md` at 1280 × 800 and 1920 × 1080: top bar, summary strip, filter bar, then the table filling the rest, with a sticky header.
   - [ ] Every column follows the "The table" rules: Score as number plus 10-segment bar, Label as pill, Stretch signed and coloured with ▲/▼ and an inline bar, numbers right-aligned and never in scientific notation.
   - [ ] The keyboard paths in `design.md` work (`↑`/`↓`, `Enter`, `/`, `S`, `Esc`, Tab with a visible focus ring).
   - [ ] Each state in `design.md` (first run, refreshing, refresh failed, no rows after filtering, no setups today, skipped coins) is shown as designed, with no browser alerts.
-  - [ ] With 4,950 rows loaded, search, the Setups toggle and sorting each update the table within 50 ms.
+  - [ ] With 10,000 rows loaded, search, the Setups toggle and sorting each update the table within 50 ms.
   - [ ] Every text and background pair in use meets WCAG AA contrast.
   - [ ] No statistic, score or filter result changes: every existing test, including the reference-answer tests, still passes.
-- **Before Phase 3 is filed:** Phase 2b is merged, and the owner has opened the new screen and accepted the look.
+- **Before Phase 3 is filed:** Phase 2c is merged, and the owner has opened the new screen and accepted the look.
 
 ### Phase 3: Pair detail and TradingView
 
@@ -171,6 +191,7 @@ The factory files one phase at a time. Each phase leaves the product working.
 - Alerts or notifications of any kind (the owner will build their own alert and agent system later).
 - Binance or any second exchange.
 - Intraday timeframes.
+- Showing non-cointegrated pairs; they are tested but never listed.
 - Liquidity or shortability filters; every Bybit USDT perpetual can be shorted, and the owner's size is small.
 - A profit-and-loss backtester, fees or funding-rate modelling.
 - Accounts, logins, or use by anyone but the owner.
@@ -183,4 +204,4 @@ The factory files one phase at a time. Each phase leaves the product working.
 - [x] Score out of 10 alongside labels, labels read off the score, Strong = 8 or more with the 4 "real" points. Confirmed by the owner.
 - [ ] Tune after the first weeks of real screens: the score's cut-offs (3–20 and 1–30 days, 25% β drift). Changing them is a PRD change the owner approves.
 - [ ] Confirm: "random pairs" in Phase 4 are pairs drawn at random from the same universe that were equally stretched (|stretch| ≥ 2) on the same day, regardless of score.
-- [ ] Confirm: Phase 1 screens 20 coins to stay small; Phase 2 widens to 100.
+- [x] Phase 1 screens 20 coins and Phase 2 100; Phase 2b widens to every eligible coin and shows only cointegrated pairs. Decided by the owner on 6 Dec 2026.
