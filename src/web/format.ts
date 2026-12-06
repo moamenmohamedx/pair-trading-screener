@@ -142,3 +142,17 @@ export function progressText(p: Progress): string {
 export function progressShare(p: Progress): number | null {
   return p.stage === "fetching" || p.stage === "testing" ? (p.total === 0 ? 0 : p.done / p.total) : null;
 }
+
+/**
+ * Why a refresh failed, in one plain sentence, from the server's reason. The server words its
+ * reasons in bybit.ts and screen.ts; the raw reason stays available as a hover.
+ */
+export function refreshFailedText(reason: string): string {
+  if (reason.startsWith("could not reach Bybit")) return "Bybit did not answer.";
+  if (reason.includes("HTTP 403")) return "Bybit refused this computer: too many requests from this IP address, or the region is blocked.";
+  if (reason.startsWith("Bybit rate-limited")) return "Bybit kept asking the app to slow down, so the refresh stopped.";
+  if (/^Bybit answered HTTP 5\d\d/.test(reason)) return "Bybit had a server error.";
+  if (reason.startsWith("Bybit")) return "Bybit turned down a request.";
+  if (reason.startsWith("fewer than 2 coins")) return "Too few coins have a full window of daily closes to test any pair.";
+  return "The refresh stopped on an unexpected error.";
+}

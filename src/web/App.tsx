@@ -14,14 +14,15 @@ import { SummaryStrip } from "./components/SummaryStrip";
 import { TopBar } from "./components/TopBar";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { activeChips, filterRows, NO_FILTERS, pairId, SETUPS, setupsOn, sortRows, withSetups, type Filters, type Sort } from "./filter";
-import { formatDate, formatPair } from "./format";
+import { formatDate, formatPair, refreshFailedText } from "./format";
 import { keyCommand, moveSelection } from "./keys";
 import { rowCountText, screenCounts } from "./summary";
 
 // The browser could not reach the app's own server (it stopped, or the connection dropped).
-const NO_SERVER = "the app's server did not answer; check that it is still running";
+const NO_SERVER = "The app's server did not answer; check that it is still running.";
 
-type Failure = { during: "load" | "refresh"; reason: string };
+/** What failed as one plain sentence, the technical reason when the server gave one, and which request Retry repeats. */
+type Failure = { during: "load" | "refresh"; text: string; detail?: string };
 
 export function App() {
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -59,7 +60,7 @@ export function App() {
     const latest = await fetchLatest();
     setScreen(latest);
     if ((latest?.createdAt ?? null) === from)
-      setFailure({ during: "refresh", reason: "the refresh started in another tab, or before a reload, did not finish" });
+      setFailure({ during: "refresh", text: "The refresh started in another tab, or before a reload, did not finish." });
     setWatchedFrom(undefined);
   }
 
@@ -75,7 +76,7 @@ export function App() {
         setProgress(p);
         if (p !== null) setWatchedFrom(shown?.createdAt ?? null);
       })
-      .catch(() => setFailure({ during: "load", reason: NO_SERVER }))
+      .catch(() => setFailure({ during: "load", text: `Could not load the last screen. ${NO_SERVER}` }))
       .finally(() => setLoading(false));
   }
   useEffect(load, []);
@@ -115,10 +116,11 @@ export function App() {
       }
       setProgress(null);
       if (res.ok && body.screen) setScreen(body.screen);
-      else setFailure({ during: "refresh", reason: body.error ?? `the app's server answered ${res.status}` });
+      else if (body.error) setFailure({ during: "refresh", text: refreshFailedText(body.error), detail: body.error });
+      else setFailure({ during: "refresh", text: "The app's server answered with an error.", detail: `HTTP ${res.status}` });
     } catch {
       setProgress(null);
-      setFailure({ during: "refresh", reason: NO_SERVER });
+      setFailure({ during: "refresh", text: NO_SERVER });
     } finally {
       setRefreshing(false);
     }
@@ -164,11 +166,10 @@ export function App() {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  // A failed refresh keeps the last screen, and says so.
   const failed =
     failure &&
-    (failure.during === "load"
-      ? `Could not load the last screen: ${failure.reason}.`
-      : `Refresh failed: ${failure.reason}.${screen ? ` Showing your last screen from ${formatDate(screen.dataDate)}.` : ""}`);
+    (failure.during === "refresh" && screen ? `${failure.text} Showing your last screen from ${formatDate(screen.dataDate)}.` : failure.text);
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -181,7 +182,7 @@ export function App() {
           progress={progress}
           onRefresh={refresh}
         />
-        {failed && <ErrorBanner message={failed} onRetry={failure.during === "load" ? load : refresh} />}
+        {failed && <ErrorBanner message={failed} detail={failure.detail} onRetry={failure.during === "load" ? load : refresh} />}
         {loading ? (
           <LoadingRows />
         ) : !screen || !counts ? (

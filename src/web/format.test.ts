@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { bybitClient } from "../server/bybit";
 import {
   checkLines,
   formatCount,
@@ -12,6 +13,7 @@ import {
   formatStretch,
   progressShare,
   progressText,
+  refreshFailedText,
   stretchBar,
   stretchSentence,
 } from "./format";
@@ -102,4 +104,38 @@ test("the progress bar fills with the share of coins fetched, then of pairs test
   expect(progressShare({ stage: "testing", done: 0, total: 0 })).toBe(0);
   expect(progressShare({ stage: "listing" })).toBeNull();
   expect(progressShare({ stage: "saving" })).toBeNull();
+});
+
+// The reasons come from the real Bybit client, answering through a fake fetch, so a change to
+// how bybit.ts words them fails here rather than reaching the owner raw.
+const bybitReason = async (answer: () => Response | Promise<Response>) => {
+  const client = bybitClient((async () => answer()) as unknown as typeof fetch, { sleep: async () => {}, now: () => 0, minGapMs: 0 });
+  const result = await client.universe();
+  if (result.ok) throw new Error("expected a failure");
+  return result.reason;
+};
+
+test("a failed refresh reads as one plain sentence for each way Bybit can fail", async () => {
+  const unreachable = await bybitReason(() => {
+    throw new TypeError("ECONNREFUSED: Unable to connect");
+  });
+  expect(refreshFailedText(unreachable)).toBe("Bybit did not answer.");
+  expect(refreshFailedText(await bybitReason(() => new Response("", { status: 403 })))).toBe(
+    "Bybit refused this computer: too many requests from this IP address, or the region is blocked.",
+  );
+  expect(refreshFailedText(await bybitReason(() => new Response("", { status: 429 })))).toBe(
+    "Bybit kept asking the app to slow down, so the refresh stopped.",
+  );
+  expect(refreshFailedText(await bybitReason(() => new Response("", { status: 503 })))).toBe("Bybit had a server error.");
+  expect(refreshFailedText(await bybitReason(() => new Response("", { status: 404 })))).toBe("Bybit turned down a request.");
+  expect(refreshFailedText(await bybitReason(() => Response.json({ retCode: 10001, retMsg: "params error" })))).toBe(
+    "Bybit turned down a request.",
+  );
+});
+
+test("a refresh that fails after Bybit answered reads in plain English too", () => {
+  expect(refreshFailedText("fewer than 2 coins have 180 daily closes up to 2026-12-05, so there is no pair to test")).toBe(
+    "Too few coins have a full window of daily closes to test any pair.",
+  );
+  expect(refreshFailedText("worker exited unexpectedly")).toBe("The refresh stopped on an unexpected error.");
 });
