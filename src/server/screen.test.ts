@@ -6,7 +6,7 @@ import type { Database } from "bun:sqlite";
 import { openDb } from "./db";
 import { fakeMarket, walk, type FetchLog } from "./fake-market";
 import { expectClose, reference, type ReferencePair } from "../../reference/answers";
-import { allPairs, dataDateAt, latestScreen, runScreen, type PairRow, type Progress } from "./screen";
+import { allPairs, latestScreen, runScreen, type PairRow, type Progress } from "./screen";
 
 let dir: string;
 let db: Database;
@@ -22,11 +22,6 @@ afterEach(() => {
 });
 
 const now = new Date("2026-12-06T09:30:00Z");
-
-test("the data date is the latest fully closed daily candle", () => {
-  expect(dataDateAt(new Date("2026-12-06T00:00:00Z"))).toBe("2026-12-05");
-  expect(dataDateAt(new Date("2026-12-06T23:59:59Z"))).toBe("2026-12-05");
-});
 
 test("every eligible coin is screened; a short coin and a failed fetch are skipped with their reason, in universe order", async () => {
   const market = fakeMarket(

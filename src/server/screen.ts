@@ -10,6 +10,7 @@ import { benjaminiHochberg } from "../stats/fdr";
 import { isSetup, LINK_REAL, relationshipScore, type Half, type Label, type Score } from "../stats/score";
 import type { Fetched, MarketData } from "./bybit";
 import { recordEvent } from "./db";
+import { DAY_MS, dataDateAt, utcDay } from "./day";
 import { analyseEveryPair } from "./pairs";
 
 export const LOOKBACK = 180;
@@ -61,14 +62,6 @@ export type Progress =
   | { stage: "fetching"; done: number; total: number }
   | { stage: "testing"; done: number; total: number }
   | { stage: "saving" };
-
-const DAY_MS = 86_400_000;
-const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-/** The latest fully closed daily candle at `now`: a candle for day D closes at D+1 00:00 UTC. */
-export function dataDateAt(now: Date): string {
-  return utcDay(now.getTime() - DAY_MS);
-}
 
 export async function runScreen(
   db: Database,

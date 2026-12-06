@@ -1,0 +1,81 @@
+/*
+ * The design tokens (design.md "Tokens"), defined once. Tailwind's own palette, fonts, sizes
+ * and radii are reset first, so a class that is not one of these tokens produces nothing.
+ * contrast.test.ts reads the colours from this file.
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --color-bg: #0b0d10;
+  --color-surface: #12151a;
+  --color-surface-2: #181c22;
+  --color-border: #232831;
+  --color-text: #e6e8eb;
+  --color-text-muted: #8a93a0;
+  --color-text-faint: #5b6370;
+  --color-accent: #2dd4bf;
+  --color-up: #22c55e;
+  --color-down: #ef4444;
+  --color-strong: #2dd4bf;
+  --color-moderate: #f59e0b;
+  --color-weak: #5b6370;
+  --color-warn: #f59e0b;
+  --color-danger: #ef4444;
+
+  --font-sans: "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+
+  /* 12 / 13 / 14 / 16 / 20 / 28 px, under Tailwind's size names so tailwind-merge tells them from colours. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-3xl: 28px;
+  --text-3xl--line-height: 32px;
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-base text-text antialiased;
+  }
+  ::selection {
+    @apply bg-accent text-bg;
+  }
+}
+
+/* The one focus ring: a visible accent outline on every control reached by keyboard. */
+@utility focus-ring {
+  @apply outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+
+/* Motion only on state changes, 150 ms ease-out, and none when the OS asks for less. */
+@utility motion-state {
+  @apply transition-colors duration-150 ease-out motion-reduce:transition-none;
+}
+
+/* Every number, symbol and date. */
+@utility num {
+  @apply font-mono tabular-nums;
+}

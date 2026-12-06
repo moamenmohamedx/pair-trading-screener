@@ -8,7 +8,8 @@ import { reference } from "../../reference/answers";
 import { createApp, serve } from "./app";
 import { openDb } from "./db";
 import { fakeMarket, walk } from "./fake-market";
-import { dataDateAt, type Progress, type Screen } from "./screen";
+import { dataDateAt } from "./day";
+import type { Progress, Screen } from "./screen";
 
 let dir: string;
 let db: Database;

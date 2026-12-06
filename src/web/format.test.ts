@@ -1,5 +1,20 @@
 import { expect, test } from "bun:test";
-import { formatCount, formatFull, formatHalfLife, formatHedgeRatio, formatPValue, progressText } from "./format";
+import {
+  checkLines,
+  formatCount,
+  formatDate,
+  formatFull,
+  formatHalfLife,
+  formatHedgeRatio,
+  formatPair,
+  formatPValue,
+  formatStat,
+  formatStretch,
+  progressShare,
+  progressText,
+  stretchBar,
+  stretchSentence,
+} from "./format";
 
 test("hedge ratios show 4 significant digits as ordinary numbers, never scientific notation", () => {
   expect(formatHedgeRatio(28_416_442.577)).toBe("28,420,000");
@@ -19,6 +34,9 @@ test("p-values show 4 decimals, never scientific notation", () => {
 test("days to half-close show one decimal, or that the gap does not close", () => {
   expect(formatHalfLife(8.7414)).toBe("8.7 days");
   expect(formatHalfLife(null)).toBe("does not close");
+  expect(formatHalfLife(9)).toBe("9 days");
+  expect(formatHalfLife(9.04)).toBe("9 days");
+  expect(formatHalfLife(1)).toBe("1 day");
 });
 
 test("hover values show every stored digit as an ordinary number, never scientific notation", () => {
@@ -41,4 +59,47 @@ test("refresh progress reads as a few plain words with counts", () => {
   expect(progressText({ stage: "fetching", done: 212, total: 843 })).toBe("Fetching 212/843 coins");
   expect(progressText({ stage: "testing", done: 52_000, total: 148_785 })).toBe("Testing pairs 52,000/148,785");
   expect(progressText({ stage: "saving" })).toBe("Saving");
+});
+
+test("dates read as 5 Dec 2026, in UTC", () => {
+  expect(formatDate("2026-12-05")).toBe("5 Dec 2026");
+  expect(formatDate("2027-01-31")).toBe("31 Jan 2027");
+  expect(formatDate("2026-09-01")).toBe("1 Sep 2026");
+});
+
+test("a pair shows base symbols only", () => {
+  expect(formatPair("ETHUSDT", "BTCUSDT")).toBe("ETH / BTC");
+  expect(formatPair("USDCUSDT", "1000PEPEUSDT")).toBe("USDC / 1000PEPE");
+});
+
+test("stretch is signed with two decimals, and its bar is clamped to the −4…+4 scale", () => {
+  expect(formatStretch(2.4149)).toBe("+2.41");
+  expect(formatStretch(-1.2)).toBe("\u22121.20");
+  expect(formatStretch(0)).toBe("+0.00");
+  expect(stretchBar(2)).toBe(0.5);
+  expect(stretchBar(-1)).toBe(0.25);
+  expect(stretchBar(-7.3)).toBe(1);
+});
+
+test("stretch reads in plain English, 'unusually' from the setup stretch on", () => {
+  expect(stretchSentence({ symbolA: "ETHUSDT", symbolB: "BTCUSDT", stretch: 2.4 })).toBe("ETH is unusually expensive against BTC");
+  expect(stretchSentence({ symbolA: "ETHUSDT", symbolB: "BTCUSDT", stretch: -2 })).toBe("ETH is unusually cheap against BTC");
+  expect(stretchSentence({ symbolA: "ETHUSDT", symbolB: "BTCUSDT", stretch: -0.5 })).toBe("ETH is cheap against BTC");
+});
+
+test("test statistics show 3 decimals", () => {
+  expect(formatStat(-3.45678)).toBe("-3.457");
+});
+
+test("a score's four checks list their points out of their maximum", () => {
+  const lines = checkLines({ real: 4, held: 1, speed: 2, steady: 0, total: 7, label: "Moderate" });
+  expect(lines.map((c) => `${c.name} ${c.points}/${c.max}`)).toEqual(["Real 4/4", "Held 1/2", "Speed 2/2", "Steady hedge 0/2"]);
+  expect(lines.reduce((sum, c) => sum + c.max, 0)).toBe(10);
+});
+
+test("the progress bar fills with the share of coins fetched, then of pairs tested", () => {
+  expect(progressShare({ stage: "fetching", done: 212, total: 848 })).toBe(0.25);
+  expect(progressShare({ stage: "testing", done: 0, total: 0 })).toBe(0);
+  expect(progressShare({ stage: "listing" })).toBeNull();
+  expect(progressShare({ stage: "saving" })).toBeNull();
 });

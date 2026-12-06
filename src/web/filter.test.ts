@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { PairRow } from "../server/screen";
 import { isSetup, type Label } from "../stats/score";
-import { filterRows, NO_FILTERS, SETUPS, sortRows, type SortKey } from "./filter";
+import { activeChips, filterRows, NO_FILTERS, removeChip, SETUPS, setupsOn, sortRows, withSetups, type SortKey } from "./filter";
 
 const row = (symbolA: string, symbolB: string, stretch: number, total: number, label: Label, halfLife: number | null): PairRow => ({
   symbolA,
@@ -90,4 +90,39 @@ test("Setups shows only setups, most stretched first", () => {
   expect(names(shown)).toEqual(["ADAUSDT/SOLUSDT", "DOGEUSDT/XRPUSDT"]);
   expect(shown.every((p) => isSetup({ stretch: p.stretch, label: p.score.label }))).toBe(true);
   expect(pairs.filter((p) => isSetup({ stretch: p.stretch, label: p.score.label }))).toHaveLength(shown.length);
+});
+
+test("Setups is on only while both of its filters are set; the toggle keeps every other filter", () => {
+  expect(setupsOn(NO_FILTERS)).toBe(false);
+  expect(setupsOn(SETUPS.filters)).toBe(true);
+  const on = withSetups({ ...NO_FILTERS, coin: "eth", minScore: "9" }, true);
+  expect(on).toEqual({ ...SETUPS.filters, coin: "eth", minScore: "9" });
+  expect(setupsOn(on)).toBe(true);
+  expect(withSetups(on, false)).toEqual({ ...NO_FILTERS, coin: "eth", minScore: "9" });
+  expect(setupsOn({ ...SETUPS.filters, minStretch: "2.5" })).toBe(false);
+});
+
+test("active filters read as chips in plain English, Setups as one chip", () => {
+  expect(activeChips(NO_FILTERS)).toEqual([]);
+  expect(activeChips({ ...SETUPS.filters, coin: " eth " }).map((c) => c.text)).toEqual(["Setups", "Coin: ETH"]);
+  expect(
+    activeChips({ minStretch: "1.5", minScore: "8", label: "Moderate", minHalfLife: "3", maxHalfLife: "20", coin: "" }).map((c) => c.text),
+  ).toEqual(["Stretch ≥ 1.5", "Score ≥ 8", "Moderate", "Days to half-close 3–20"]);
+  expect(activeChips({ ...NO_FILTERS, maxHalfLife: "5" }).map((c) => c.text)).toEqual(["Days to half-close ≤ 5"]);
+});
+
+test("removing a chip clears only its filters", () => {
+  const f = { ...SETUPS.filters, minScore: "9", minHalfLife: "3", maxHalfLife: "20", coin: "eth" };
+  expect(removeChip(f, "setups")).toEqual({ ...f, minStretch: "", label: "" });
+  expect(removeChip(f, "halfLife")).toEqual({ ...f, minHalfLife: "", maxHalfLife: "" });
+  expect(removeChip(f, "coin")).toEqual({ ...f, coin: "" });
+  expect(removeChip(f, "minScore")).toEqual({ ...f, minScore: "" });
+});
+
+test("the test statistic and raw p-value columns sort on their own values", () => {
+  const first = (key: SortKey, dir: "asc" | "desc") => names(sortRows(pairs, { key, dir }))[0];
+  expect(first("pValue", "asc")).toBe("DOGEUSDT/XRPUSDT");
+  expect(first("pValue", "desc")).toBe("LTCUSDT/TRXUSDT");
+  const withStat = pairs.map((p, i) => ({ ...p, stat: -i }));
+  expect(names(sortRows(withStat, { key: "stat", dir: "asc" }))).toEqual(names([...pairs].reverse()));
 });
