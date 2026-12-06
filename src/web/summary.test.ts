@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Screen } from "../server/screen";
 import { fixtureRows } from "./fixture";
 import { isSetup } from "../stats/score";
-import { rowCountText, screenCounts } from "./summary";
+import { noSetupsText, rowCountText, screenCounts } from "./summary";
 
 const pairs = fixtureRows(2000);
 const screen: Screen = {
@@ -32,4 +32,10 @@ test("the summary counts setups by the setup rule, Strong pairs, cointegrated pa
 
 test("the row count says how many of how many", () => {
   expect(rowCountText(7, screenCounts(screen))).toBe("Showing 7 of 2,000 cointegrated pairs");
+});
+
+test("the no-setups sentence agrees with its count", () => {
+  expect(noSetupsText(42)).toBe("42 pairs are Strong but none are stretched past 2.");
+  expect(noSetupsText(1)).toBe("1 pair is Strong but it is not stretched past 2.");
+  expect(noSetupsText(0)).toBe("No pair is Strong today.");
 });

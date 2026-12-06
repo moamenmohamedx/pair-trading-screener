@@ -19,7 +19,7 @@ import { keyCommand, moveSelection } from "./keys";
 import { rowCountText, screenCounts } from "./summary";
 
 // The browser could not reach the app's own server (it stopped, or the connection dropped).
-const NO_SERVER = "the app's server did not answer. Is it still running?";
+const NO_SERVER = "the app's server did not answer; check that it is still running";
 
 type Failure = { during: "load" | "refresh"; reason: string };
 
@@ -167,7 +167,7 @@ export function App() {
   const failed =
     failure &&
     (failure.during === "load"
-      ? `Could not load the last screen: ${failure.reason}`
+      ? `Could not load the last screen: ${failure.reason}.`
       : `Refresh failed: ${failure.reason}.${screen ? ` Showing your last screen from ${formatDate(screen.dataDate)}.` : ""}`);
 
   return (

@@ -3,9 +3,9 @@ import { cn } from "../../cn";
 
 const VARIANTS = {
   // The one primary action on a screen.
-  primary: "bg-accent text-bg font-medium hover:bg-accent/90 disabled:bg-surface-2 disabled:text-text-faint",
-  default: "border border-border bg-surface-2 text-text hover:border-text-faint disabled:text-text-faint",
-  ghost: "text-text-muted hover:bg-surface-2 hover:text-text disabled:text-text-faint",
+  primary: "bg-accent text-bg font-medium hover:bg-accent/90 disabled:bg-surface-2 disabled:text-text-muted",
+  default: "border border-border bg-surface-2 text-text hover:border-text-faint disabled:text-text-muted",
+  ghost: "text-text-muted hover:bg-surface-2 hover:text-text disabled:text-text-muted",
 } as const;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

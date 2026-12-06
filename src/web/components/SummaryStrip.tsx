@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../cn";
 import { formatCount } from "../format";
-import type { ScreenCounts } from "../summary";
+import { noSetupsText, type ScreenCounts } from "../summary";
 
 function Tile({ value, caption, onClick, className, anchor }: { value: number; caption: ReactNode; onClick: () => void; className?: string; anchor?: boolean }) {
   return (
@@ -39,7 +39,7 @@ export function SummaryStrip({
         onClick={onSetups}
         caption={
           counts.setups === 0
-            ? `No setups today. ${formatCount(counts.strong)} pairs are Strong but none are stretched past 2.`
+            ? `No setups today. ${noSetupsText(counts.strong)}`
             : "Setups today: Strong pairs stretched 2 or more either way"
         }
       />

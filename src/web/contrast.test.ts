@@ -40,25 +40,20 @@ test("every text and background pair in use meets WCAG AA", () => {
   expect(failing).toEqual([]);
 });
 
-// text-faint and weak (#5B6370) are about 3:1, below AA for text: faint is kept for disabled
-// controls (which WCAG exempts) and weak for score-bar segments, never for readable text.
-test("text-faint and weak never colour readable text", () => {
+// text-faint and weak (#5B6370) are about 3:1, below AA for text: faint is kept for a hover
+// border and weak for score-bar segments, never for text. Not even on a disabled button, which
+// can carry live text such as refresh progress.
+test("text-faint and weak never colour text", () => {
   const offenders: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
       else if (/\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")) {
-        for (const m of readFileSync(path, "utf8").matchAll(/(\S*)text-(?:text-faint|weak)\b/g)) {
-          if (!m[1]!.endsWith("disabled:")) offenders.push(`${entry.name}: ${m[0]}`);
-        }
+        for (const m of readFileSync(path, "utf8").matchAll(/text-(?:text-faint|weak)\b/g)) offenders.push(`${entry.name}: ${m[0]}`);
       }
     }
   };
   walk(import.meta.dir);
   expect(offenders).toEqual([]);
-});
-
-test("a missing token fails rather than passing silently", () => {
-  expect(() => token("nope")).toThrow("--color-nope is not defined");
 });

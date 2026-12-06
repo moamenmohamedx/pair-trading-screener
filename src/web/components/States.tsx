@@ -2,7 +2,8 @@ import { SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Progress } from "../../server/screen";
 import type { Chip, Filters } from "../filter";
-import { formatCount, progressText } from "../format";
+import { progressText } from "../format";
+import { noSetupsText } from "../summary";
 import { Chips } from "./FilterBar";
 import { Button } from "./ui/button";
 
@@ -65,7 +66,7 @@ export function NoSetups({ strong, onOff }: { strong: number; onOff: () => void 
   return (
     <Empty title="No setups today">
       <p className="text-base text-text-muted">
-        {formatCount(strong)} pairs are Strong but none are stretched past 2.
+        {noSetupsText(strong)}
       </p>
       <Button onClick={onOff}>Show every pair</Button>
     </Empty>

@@ -23,6 +23,13 @@ export function screenCounts(screen: Screen): ScreenCounts {
   return { setups, strong, cointegrated: screen.pairs.length, tested: screen.pairsTested, skipped: screen.skipped.length };
 }
 
+/** Why there is no setup today, in one calm sentence: "42 pairs are Strong but none are stretched past 2." */
+export function noSetupsText(strong: number): string {
+  if (strong === 0) return "No pair is Strong today.";
+  if (strong === 1) return "1 pair is Strong but it is not stretched past 2.";
+  return `${formatCount(strong)} pairs are Strong but none are stretched past 2.`;
+}
+
 /** The live row count: "Showing 7 of 1,204 cointegrated pairs". */
 export function rowCountText(shown: number, counts: ScreenCounts): string {
   return `Showing ${formatCount(shown)} of ${formatCount(counts.cointegrated)} cointegrated pairs`;
