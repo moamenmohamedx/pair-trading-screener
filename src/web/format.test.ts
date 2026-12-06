@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
+import { formatFull, formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
 
 test("hedge ratios show 4 significant digits as ordinary numbers, never scientific notation", () => {
   expect(formatHedgeRatio(28_416_442.577)).toBe("28,420,000");
@@ -19,4 +19,14 @@ test("p-values show 4 decimals, never scientific notation", () => {
 test("days to half-close show one decimal, or that the gap does not close", () => {
   expect(formatHalfLife(8.7414)).toBe("8.7 days");
   expect(formatHalfLife(null)).toBe("does not close");
+});
+
+test("hover values show every stored digit as an ordinary number, never scientific notation", () => {
+  expect(formatFull(4.038803363274154e-7)).toBe("0.0000004038803363274154");
+  expect(formatFull(-5.6255394554219444e-8)).toBe("-0.000000056255394554219444");
+  expect(formatFull(2.4e-21)).toBe("0.0000000000000000000024");
+  expect(formatFull(28416442.577)).toBe("28416442.577");
+  expect(formatFull(-1.51262584123456)).toBe("-1.51262584123456");
+  expect(formatFull(0)).toBe("0");
+  for (const x of [4.038803363274154e-7, 1.7e-12, 0.1, 1 / 3]) expect(Number(formatFull(x))).toBe(x);
 });

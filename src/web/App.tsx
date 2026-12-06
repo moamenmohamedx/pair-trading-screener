@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { PairRow, Screen } from "../server/screen";
 import { LABELS } from "../stats/score";
 import { filterRows, NO_FILTERS, SETUPS, sortRows, type Filters, type Sort, type SortKey } from "./filter";
-import { formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
+import { formatFull, formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
 
 // Every column, named once with the PRD's plain-English words and a one-line hover hint
 // written for someone who is not a statistician. `full` is the stored value shown on hover;
@@ -19,7 +19,7 @@ const COLUMNS: { label: string; hint: string; sort: SortKey; show: (p: PairRow) 
     hint: "How far apart the pair is right now compared with its normal gap. 2 or more (either sign) means unusually far.",
     sort: "stretch",
     show: (p) => signed(p.stretch.toFixed(2)),
-    full: (p) => String(p.stretch),
+    full: (p) => formatFull(p.stretch),
   },
   {
     label: "Relationship score",
@@ -38,14 +38,14 @@ const COLUMNS: { label: string; hint: string; sort: SortKey; show: (p: PairRow) 
     hint: "0 to 4: 4 if the link still holds after allowing for every pair tested, 2 if it holds only for this pair alone, 0 if it looks like luck.",
     sort: "real",
     show: (p) => `${p.score.real}/4`,
-    full: (p) => `p-value ${p.pValue}, adjusted ${p.pAdjusted}`,
+    full: (p) => `p-value ${formatFull(p.pValue)}, adjusted ${formatFull(p.pAdjusted)}`,
   },
   {
     label: "Held?",
     hint: "0 to 2: one point for each half of the window in which the link held on its own.",
     sort: "held",
     show: (p) => `${p.score.held}/2`,
-    full: (p) => `first half p-value ${p.halves[0].pValue}, second half ${p.halves[1].pValue}`,
+    full: (p) => `first half p-value ${formatFull(p.halves[0].pValue)}, second half ${formatFull(p.halves[1].pValue)}`,
   },
   {
     label: "Speed",
@@ -58,28 +58,28 @@ const COLUMNS: { label: string; hint: string; sort: SortKey; show: (p: PairRow) 
     hint: "0 to 2: one point for each half of the window whose hedge ratio stayed within 25% of the whole window's.",
     sort: "steady",
     show: (p) => `${p.score.steady}/2`,
-    full: (p) => `first half ${p.halves[0].beta}, second half ${p.halves[1].beta}, whole window ${p.beta}`,
+    full: (p) => `first half ${formatFull(p.halves[0].beta)}, second half ${formatFull(p.halves[1].beta)}, whole window ${formatFull(p.beta)}`,
   },
   {
     label: "Adjusted p-value",
     hint: "The chance the link is luck, after allowing for every pair tested. Below 0.05 counts as real.",
     sort: "pAdjusted",
     show: (p) => formatPValue(p.pAdjusted),
-    full: (p) => String(p.pAdjusted),
+    full: (p) => formatFull(p.pAdjusted),
   },
   {
     label: "Days to half-close",
     hint: "The usual number of days for the gap to close halfway.",
     sort: "halfLife",
     show: (p) => formatHalfLife(p.halfLife),
-    full: (p) => (p.halfLife === null ? "the gap does not tend to close" : String(p.halfLife)),
+    full: (p) => (p.halfLife === null ? "the gap does not tend to close" : formatFull(p.halfLife)),
   },
   {
     label: "Hedge ratio",
     hint: "For every 1 coin of A, about this many coins of B.",
     sort: "beta",
     show: (p) => formatHedgeRatio(p.beta),
-    full: (p) => String(p.beta),
+    full: (p) => formatFull(p.beta),
   },
 ];
 

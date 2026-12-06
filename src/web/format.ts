@@ -20,3 +20,13 @@ export function formatPValue(p: number): string {
 export function formatHalfLife(days: number | null): string {
   return days === null ? "does not close" : `${days.toFixed(1)} days`;
 }
+
+/**
+ * The full stored value for a hover, written as an ordinary decimal: every digit of the
+ * shortest form that reads back as the same number (String's digits), never scientific
+ * notation such as 4.038803363274154e-7.
+ */
+export function formatFull(x: number): string {
+  const digits = String(Math.abs(x)).split("e")[0]!.replace(".", "").replace(/^0+/, "").length;
+  return new Intl.NumberFormat("en-US", { maximumSignificantDigits: Math.max(1, digits), useGrouping: false }).format(x);
+}
