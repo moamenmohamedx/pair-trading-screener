@@ -6,6 +6,7 @@ A local web app that screens Bybit USDT perpetual pairs for cointegration on dai
 - What's in and out of scope: `direction.md`
 - Stack, how it runs, the shape and the correctness rules: `architecture.md`
 - Conventions every change follows: `engineering.md`
+- How every screen looks and behaves: `design.md`
 
 Quick commands:
 - `bun install` then `bun run dev`

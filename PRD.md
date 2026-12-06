@@ -12,6 +12,7 @@ A discretionary crypto trader on Bybit who is learning pair trading (long one co
 - Testing ~5,000 pairs at a 5% significance level flags ~250 by chance alone (the multiple-comparisons problem; a statistical fact, not a guess).
 - Liquidity is not a constraint at the owner's size, hundreds to low thousands of USD per trade (the owner's judgement).
 - The owner is not a statistician: every number must be readable in plain English, with the statistics one click away for checking (the owner's own account).
+- The owner wants a world-class interface, in the class of a professional trading terminal; Phase 1's plain table was judged "very bad UI" (the owner's own account). `design.md` is the standard.
 - Assumption: Bybit's public market data is reachable from Egypt without a VPN, while Binance's likely is not. Validate on Phase 1's first refresh on the owner's machine.
 - Assumption: on daily bars, enough crypto pairs are both Strong and stretched to give at least 3 setups a week. Validate by the bet below.
 - Assumption: pairs the screener flags revert more often than random pairs do. Validate by Phase 4's reversion check.
@@ -125,12 +126,27 @@ The factory files one phase at a time. Each phase leaves the product working.
   - [ ] Filters for minimum |stretch|, minimum score, label, days-to-half-close range and coin, and sorting on any column, narrow the table without a new refresh.
   - [ ] A "Setups" button applies |stretch| ≥ 2 and label Strong in one click.
   - [ ] A full refresh of 100 coins finishes within 3 minutes on the owner's machine.
-- **Before Phase 3 is filed:** Phase 2 is merged, and pressing "Setups" on the owner's real screen returns a list (empty is acceptable if `pairs_strong` is above 0). The bet's 4-week window starts this day.
+- **Before Phase 2b is filed:** Phase 2 is merged, and pressing "Setups" on the owner's real screen returns a list (empty is acceptable if `pairs_strong` is above 0). The bet's 4-week window starts this day.
+
+### Phase 2b: A world-class interface
+
+- **Proves:** the screener feels like a professional trading terminal: the owner sees today's answer at a glance, and every later screen is built on one design system.
+- **Outcome:** the screener is rebuilt to `design.md`. A top bar shows the data date and live refresh progress. A summary strip shows setups, Strong pairs, pairs screened and skipped coins. A filter bar has the Setups toggle and removable filter chips. The table is dark, dense and virtualised, with score bars, label pills, coloured stretch with ▲/▼, plain-English hover cards and full keyboard control. Every state (first run, refreshing, failed, empty, no setups, skipped) is designed.
+- **Acceptance:**
+  - [ ] The interface uses only the tokens, type and spacing in `design.md`, defined once as Tailwind v4 theme variables; no inline `style=` except computed widths.
+  - [ ] The layout matches `design.md` at 1280 × 800 and 1920 × 1080: top bar, summary strip, filter bar, then the table filling the rest, with a sticky header.
+  - [ ] Every column follows the "The table" rules: Score as number plus 10-segment bar, Label as pill, Stretch signed and coloured with ▲/▼ and an inline bar, numbers right-aligned and never in scientific notation.
+  - [ ] The keyboard paths in `design.md` work (`↑`/`↓`, `Enter`, `/`, `S`, `Esc`, Tab with a visible focus ring).
+  - [ ] Each state in `design.md` (first run, refreshing, refresh failed, no rows after filtering, no setups today, skipped coins) is shown as designed, with no browser alerts.
+  - [ ] With 4,950 rows loaded, search, the Setups toggle and sorting each update the table within 50 ms.
+  - [ ] Every text and background pair in use meets WCAG AA contrast.
+  - [ ] No statistic, score or filter result changes: every existing test, including the reference-answer tests, still passes.
+- **Before Phase 3 is filed:** Phase 2b is merged, and the owner has opened the new screen and accepted the look.
 
 ### Phase 3: Pair detail and TradingView
 
 - **Proves:** the owner can understand and confirm a signal by eye before deciding.
-- **Outcome:** clicking a pair opens its detail: a one-sentence plain-English summary, the stretch history with ±2 bands, both coins' prices, the score breakdown, and how each number was calculated; one click opens the spread on TradingView.
+- **Outcome:** built to `design.md`, clicking a pair opens its detail: a one-sentence plain-English summary, the stretch history with ±2 bands, both coins' prices, the score breakdown, and how each number was calculated; one click opens the spread on TradingView.
 - **Acceptance:**
   - [ ] The detail view opens with one plain-English sentence built from the pair's numbers, for example: "BTC and ETH have moved together over the last 180 days (score 8/10, Strong). Right now ETH is unusually expensive against BTC (stretch +2.4). Gaps like this have usually closed halfway in about 9 days." It never says buy, sell, long or short.
   - [ ] It charts the stretch over the lookback window with lines at +2, 0 and −2, and its last point equals the table's stretch.

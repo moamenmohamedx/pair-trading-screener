@@ -1,7 +1,7 @@
 # Architecture
 
 ## Stack
-- Bun (runtime, package manager, test runner), TypeScript strict, React + Vite for the UI, Hono on Bun for the API, SQLite through `bun:sqlite`.
+- Bun (runtime, package manager, test runner), TypeScript strict, React + Vite for the UI (Tailwind CSS v4, shadcn/ui on Radix, TanStack Table and Virtual, lucide-react, TradingView lightweight-charts; see `design.md`), Hono on Bun for the API, SQLite through `bun:sqlite`.
 - Why: the bootcamp's supported stack, with the same commands on Windows, macOS and Linux. The kit's `stack/` scaffold is copied in before the factory starts, so no phase scaffolds.
 - Statistics are written in TypeScript and proven against reference answers generated once with Python's statsmodels (see "Correctness"). Python is never needed to run, test or build the app.
 

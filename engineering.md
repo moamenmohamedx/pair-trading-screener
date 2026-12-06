@@ -12,5 +12,5 @@
 - **UI state follows the server:** after each request, update the screen from what the server returned (or a functional state update), never from a copy taken before the request.
 - **Event and status names live in one list** (`EVENT_TYPES` in `src/server/db.ts`); code imports it rather than typing the strings.
 - **Numbers on screen:** show a value with enough digits to compare with the reference answers on hover or in the detail view; rounding is for display only, never for storage.
-- **UI:** the table works at 1280 px wide and scrolls horizontally below that; every control is reachable by keyboard.
+- **UI:** every screen follows `design.md` (tokens, layout, states, keyboard, plain English); the product review checks it with screenshots. The table works at 1280 px wide and scrolls horizontally below that; every control is reachable by keyboard.
 - **Small changes:** one outcome per pull request.
