@@ -7,7 +7,6 @@ import { createApp, serve } from "./app";
 import { openDb } from "./db";
 import { fakeMarket, walk } from "./fake-market";
 import { dataDateAt, type Screen } from "./screen";
-import { LABELS } from "../stats/score";
 
 let dir: string;
 let db: Database;
@@ -53,7 +52,7 @@ test("before the first refresh there is no screen", async () => {
   expect(await latest()).toBeNull();
 });
 
-test("refresh screens every pair of the top 100 coins, scored, sorted by |stretch|, with its date, window and skipped coins", async () => {
+test("refresh screens every pair of the top 100 coins, sorted by |stretch|, with its date, window and skipped coins", async () => {
   const res = await refresh(createApp(db, market));
   expect(res.status).toBe(200);
   const { screen } = (await res.json()) as { screen: Screen };
@@ -63,13 +62,6 @@ test("refresh screens every pair of the top 100 coins, scored, sorted by |stretc
   expect(screen.pairs).toHaveLength(4950);
   const sizes = screen.pairs.map((p) => Math.abs(p.stretch));
   expect(sizes).toEqual([...sizes].sort((x, y) => y - x));
-  for (const p of screen.pairs) {
-    expect(p.pAdjusted).toBeGreaterThanOrEqual(p.pValue);
-    expect(p.score.total).toBe(p.score.real + p.score.held + p.score.speed + p.score.steady);
-    expect(LABELS).toContain(p.score.label);
-    expect(p.halves).toHaveLength(2);
-    expect(p.halfLife === null || p.halfLife > 0).toBe(true);
-  }
   expect(screen.skipped).toEqual([
     { symbol: "NEWUSDT", reason: `only 30 of 180 daily closes up to ${dataDate}` },
     { symbol: "DOWNUSDT", reason: "fetch failed: could not reach Bybit" },

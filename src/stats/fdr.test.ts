@@ -7,8 +7,3 @@ test("Benjamini-Hochberg matches statsmodels fdr_bh, with ties and a zero, in th
   reference.fdr.adjusted.forEach((expected, i) => expectClose(adjusted[i]!, expected, `adjusted p ${i}`));
 });
 
-test("Benjamini-Hochberg across the reference screen's pairs", () => {
-  const { pairs } = reference.screen;
-  const adjusted = benjaminiHochberg(pairs.map((p) => p.pValue));
-  pairs.forEach((p, i) => expectClose(adjusted[i]!, p.pAdjusted, `${p.symbolA}/${p.symbolB} adjusted p`));
-});

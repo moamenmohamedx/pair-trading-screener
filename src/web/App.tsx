@@ -86,7 +86,9 @@ const COLUMNS: { label: string; hint: string; sort: SortKey; show: (p: PairRow) 
 // The browser could not reach the app's own server (it stopped, or the connection dropped).
 const NO_SERVER = "the app's server did not answer. Is it still running?";
 const signed = (s: string) => (s.startsWith("-") ? s : `+${s}`);
-const cell = { padding: "0.3rem 0.6rem", borderBottom: "1px solid #ddd", whiteSpace: "nowrap" } as const;
+const cell = { padding: "0.3rem 0.4rem", borderBottom: "1px solid #ddd", whiteSpace: "nowrap" } as const;
+// Headers wrap onto two lines so all eleven columns fit at 1280 px; the values never wrap.
+const header = { ...cell, textAlign: "left", verticalAlign: "bottom", whiteSpace: "normal" } as const;
 const narrow = { width: "4.5rem" } as const;
 const headerButton = { font: "inherit", fontWeight: "bold", background: "none", border: "none", padding: 0, cursor: "pointer" } as const;
 
@@ -129,7 +131,7 @@ export function App() {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 1240, margin: "1.5rem auto", padding: "0 1rem" }}>
+    <main style={{ fontFamily: "system-ui, sans-serif", margin: "1.5rem 1rem" }}>
       <h1 style={{ marginBottom: "0.5rem" }}>Pair Screener</h1>
       <p style={{ marginTop: 0 }}>
         <button type="button" onClick={refresh} disabled={refreshing}>
@@ -209,7 +211,7 @@ export function App() {
           </p>
 
           <div style={{ overflowX: "auto" }}>
-            <table style={{ borderCollapse: "collapse", minWidth: 1200 }}>
+            <table style={{ borderCollapse: "collapse" }}>
               <thead>
                 <tr>
                   {COLUMNS.map((c) => {
@@ -220,7 +222,7 @@ export function App() {
                         title={c.hint}
                         scope="col"
                         aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none"}
-                        style={{ ...cell, textAlign: "left" }}
+                        style={header}
                       >
                         <button type="button" onClick={() => sortBy(c.sort)} style={headerButton}>
                           {c.label} {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : ""}

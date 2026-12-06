@@ -25,8 +25,8 @@ const row = (symbolA: string, symbolB: string, stretch: number, total: number, l
 const pairs = [
   row("BTCUSDT", "ETHUSDT", -3.1, 6, "Moderate", 12),
   row("ADAUSDT", "SOLUSDT", 2.4, 9, "Strong", 5),
-  row("DOGEUSDT", "XRPUSDT", -2.0, 8, "Strong", null),
-  row("ETHUSDT", "XRPUSDT", 1.2, 10, "Strong", 2.5),
+  row("DOGEUSDT", "XRPUSDT", -2.0, 10, "Strong", null),
+  row("ETHUSDT", "XRPUSDT", 1.2, 8, "Strong", 2.5),
   row("LTCUSDT", "TRXUSDT", 0.4, 3, "Weak", 40),
 ];
 const names = (rows: PairRow[]) => rows.map((p) => `${p.symbolA}/${p.symbolB}`);
@@ -42,9 +42,9 @@ test("minimum stretch compares |stretch|, so a negative stretch passes on its si
 });
 
 test("minimum score and label", () => {
-  expect(only({ minScore: "9" })).toEqual(["ADAUSDT/SOLUSDT", "ETHUSDT/XRPUSDT"]);
+  expect(only({ minScore: "9" })).toEqual(["ADAUSDT/SOLUSDT", "DOGEUSDT/XRPUSDT"]);
   expect(only({ label: "Weak" })).toEqual(["LTCUSDT/TRXUSDT"]);
-  expect(only({ label: "Strong", minScore: "9" })).toEqual(["ADAUSDT/SOLUSDT", "ETHUSDT/XRPUSDT"]);
+  expect(only({ label: "Strong", minScore: "9" })).toEqual(["ADAUSDT/SOLUSDT", "DOGEUSDT/XRPUSDT"]);
 });
 
 test("days to half-close range includes its ends and leaves out a spread that does not close", () => {
@@ -74,16 +74,17 @@ test("columns sort both ways on their own values", () => {
   expect(first("pair", "asc")).toBe("ADAUSDT/SOLUSDT");
   expect(first("pair", "desc")).toBe("LTCUSDT/TRXUSDT");
   expect(first("label", "asc")).toBe("LTCUSDT/TRXUSDT");
-  expect(first("score", "desc")).toBe("ETHUSDT/XRPUSDT");
+  expect(first("score", "desc")).toBe("DOGEUSDT/XRPUSDT");
   expect(first("real", "asc")).toBe("BTCUSDT/ETHUSDT");
-  expect(first("held", "desc")).toBe("DOGEUSDT/XRPUSDT");
+  expect(first("held", "desc")).toBe("ETHUSDT/XRPUSDT");
   expect(first("speed", "desc")).toBe("ADAUSDT/SOLUSDT");
-  expect(first("pAdjusted", "asc")).toBe("ETHUSDT/XRPUSDT");
+  expect(first("pAdjusted", "asc")).toBe("DOGEUSDT/XRPUSDT");
   expect(first("beta", "asc")).toBe("LTCUSDT/TRXUSDT");
   // Equal values keep the order they came in.
   expect(names(sortRows(pairs, { key: "steady", dir: "desc" }))).toEqual(names(pairs));
 });
 
+// The less stretched setup has the higher score, so a Setups list in score order would fail.
 test("Setups shows only setups, most stretched first", () => {
   const shown = sortRows(filterRows(pairs, SETUPS.filters), SETUPS.sort);
   expect(names(shown)).toEqual(["ADAUSDT/SOLUSDT", "DOGEUSDT/XRPUSDT"]);
