@@ -19,7 +19,7 @@ export interface DailyClose {
 }
 
 export interface MarketData {
-  /** Every USDT perpetual that is trading, in alphabetical order. */
+  /** Every crypto USDT perpetual that is trading, in alphabetical order. */
   universe(): Promise<Fetched<string[]>>;
   /**
    * The latest daily candles, oldest first, from day `since` (YYYY-MM-DD) on when it is given.
@@ -35,12 +35,16 @@ const ATTEMPTS = 3;
 // Rate limiting is waited out with backoff from 1 s up to 30 s, for this long in total.
 const RATE_LIMIT_PATIENCE_MS = 120_000;
 const MAX_BACKOFF_MS = 30_000;
+// The universe is crypto only (owner decision, 6 Dec 2026). Bybit tags stock, ETF, commodity and
+// forex perpetuals with a symbolType; crypto has none or "innovation".
+const CRYPTO_SYMBOL_TYPES = new Set(["", "innovation"]);
 
 interface Instrument {
   symbol: string;
   contractType: string;
   status: string;
   quoteCoin: string;
+  symbolType?: string;
 }
 
 /** One answer from Bybit: final, or worth asking again (`limited` after `waitMs`, `transient` after backoff). */
@@ -131,7 +135,13 @@ export function bybitClient(
       } while (cursor);
 
       const symbols = instruments
-        .filter((i) => i.contractType === "LinearPerpetual" && i.quoteCoin === "USDT" && i.status === "Trading")
+        .filter(
+          (i) =>
+            i.contractType === "LinearPerpetual" &&
+            i.quoteCoin === "USDT" &&
+            i.status === "Trading" &&
+            CRYPTO_SYMBOL_TYPES.has(i.symbolType ?? ""),
+        )
         .map((i) => i.symbol)
         .sort();
       return { ok: true, data: symbols };

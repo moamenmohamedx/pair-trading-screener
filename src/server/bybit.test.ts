@@ -35,11 +35,13 @@ const instrument = (symbol: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-test("the universe is every trading USDT perpetual across every page, stock, ETF, commodity and forex included, alphabetical, with no turnover cut", async () => {
+test("the universe is every trading crypto USDT perpetual across every page, alphabetical, with no turnover cut and no stock, ETF, commodity or forex perpetual", async () => {
   const pages: Record<string, unknown[]> = {
     "": [instrument("PEPEUSDT", { symbolType: "innovation" }), instrument("NVDAUSDT", { symbolType: "stock" }), instrument("QQQUSDT", { symbolType: "ETF" })],
     p2: [
       instrument("ETHUSDT"),
+      instrument("XAUUSDT", { symbolType: "commodity" }),
+      instrument("EURUSDT", { symbolType: "forex" }),
       instrument("BTCUSDT"),
       instrument("OLDUSDT", { status: "Closed" }),
       instrument("ETHPERP", { quoteCoin: "USDC" }),
@@ -51,7 +53,7 @@ test("the universe is every trading USDT perpetual across every page, stock, ETF
     const cursor = url.searchParams.get("cursor") ?? "";
     return ok({ category: "linear", list: pages[cursor], nextPageCursor: cursor === "" ? "p2" : "" });
   });
-  expect(await market.universe()).toEqual({ ok: true, data: ["BTCUSDT", "ETHUSDT", "NVDAUSDT", "PEPEUSDT", "QQQUSDT"] });
+  expect(await market.universe()).toEqual({ ok: true, data: ["BTCUSDT", "ETHUSDT", "PEPEUSDT"] });
 });
 
 test("daily closes come oldest first, each dated by its candle's UTC start", async () => {
