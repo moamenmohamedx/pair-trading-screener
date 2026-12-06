@@ -1,39 +1,85 @@
 import { useEffect, useState } from "react";
 import type { PairRow, Screen } from "../server/screen";
-import { filterRows } from "./filter";
-import { formatHedgeRatio } from "./format";
+import { LABELS } from "../stats/score";
+import { filterRows, NO_FILTERS, SETUPS, sortRows, type Filters, type Sort, type SortKey } from "./filter";
+import { formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
 
 // Every column, named once with the PRD's plain-English words and a one-line hover hint
-// written for someone who is not a statistician. `full` is the stored value shown on hover.
-const COLUMNS: { label: string; hint: string; show: (p: PairRow) => string; full?: (p: PairRow) => string }[] = [
+// written for someone who is not a statistician. `full` is the stored value shown on hover;
+// `sort` is the column a click on its header sorts by.
+const COLUMNS: { label: string; hint: string; sort: SortKey; show: (p: PairRow) => string; full?: (p: PairRow) => string }[] = [
   {
     label: "Pair",
     hint: "Coin A and coin B. The gap between them is A minus the hedge ratio times B.",
+    sort: "pair",
     show: (p) => `${p.symbolA} / ${p.symbolB}`,
   },
   {
     label: "Stretch",
     hint: "How far apart the pair is right now compared with its normal gap. 2 or more (either sign) means unusually far.",
+    sort: "stretch",
     show: (p) => signed(p.stretch.toFixed(2)),
     full: (p) => String(p.stretch),
   },
   {
+    label: "Relationship score",
+    hint: "0 to 10: how real, lasting and useful the link between the two coins is. The next four columns add up to it.",
+    sort: "score",
+    show: (p) => `${p.score.total}/10`,
+  },
+  {
+    label: "Label",
+    hint: "Strong (8 or more, and the link is real), Moderate (worth watching) or Weak (probably chance).",
+    sort: "label",
+    show: (p) => p.score.label,
+  },
+  {
+    label: "Real?",
+    hint: "0 to 4: 4 if the link still holds after allowing for every pair tested, 2 if it holds only for this pair alone, 0 if it looks like luck.",
+    sort: "real",
+    show: (p) => `${p.score.real}/4`,
+    full: (p) => `p-value ${p.pValue}, adjusted ${p.pAdjusted}`,
+  },
+  {
+    label: "Held?",
+    hint: "0 to 2: one point for each half of the window in which the link held on its own.",
+    sort: "held",
+    show: (p) => `${p.score.held}/2`,
+    full: (p) => `first half p-value ${p.halves[0].pValue}, second half ${p.halves[1].pValue}`,
+  },
+  {
+    label: "Speed",
+    hint: "0 to 2: 2 if the gap usually closes halfway in 3 to 20 days, 1 if in 1 to 30 days, 0 if slower or never.",
+    sort: "speed",
+    show: (p) => `${p.score.speed}/2`,
+  },
+  {
+    label: "Steady hedge?",
+    hint: "0 to 2: one point for each half of the window whose hedge ratio stayed within 25% of the whole window's.",
+    sort: "steady",
+    show: (p) => `${p.score.steady}/2`,
+    full: (p) => `first half ${p.halves[0].beta}, second half ${p.halves[1].beta}, whole window ${p.beta}`,
+  },
+  {
+    label: "Adjusted p-value",
+    hint: "The chance the link is luck, after allowing for every pair tested. Below 0.05 counts as real.",
+    sort: "pAdjusted",
+    show: (p) => formatPValue(p.pAdjusted),
+    full: (p) => String(p.pAdjusted),
+  },
+  {
+    label: "Days to half-close",
+    hint: "The usual number of days for the gap to close halfway.",
+    sort: "halfLife",
+    show: (p) => formatHalfLife(p.halfLife),
+    full: (p) => (p.halfLife === null ? "the gap does not tend to close" : String(p.halfLife)),
+  },
+  {
     label: "Hedge ratio",
     hint: "For every 1 coin of A, about this many coins of B.",
+    sort: "beta",
     show: (p) => formatHedgeRatio(p.beta),
     full: (p) => String(p.beta),
-  },
-  {
-    label: "Cointegrated",
-    hint: "Yes if the pair has a real long-run link, with less than a 5% chance this is luck (one pair tested alone).",
-    show: (p) => (p.cointegrated ? "Yes" : "No"),
-    full: (p) => `p-value ${p.pValue}`,
-  },
-  {
-    label: "Test statistic",
-    hint: "How strongly the data says the gap keeps coming back: more negative is stronger evidence.",
-    show: (p) => p.stat.toFixed(2),
-    full: (p) => String(p.stat),
   },
 ];
 
@@ -41,14 +87,16 @@ const COLUMNS: { label: string; hint: string; show: (p: PairRow) => string; full
 const NO_SERVER = "the app's server did not answer. Is it still running?";
 const signed = (s: string) => (s.startsWith("-") ? s : `+${s}`);
 const cell = { padding: "0.3rem 0.6rem", borderBottom: "1px solid #ddd", whiteSpace: "nowrap" } as const;
+const narrow = { width: "4.5rem" } as const;
+const headerButton = { font: "inherit", fontWeight: "bold", background: "none", border: "none", padding: 0, cursor: "pointer" } as const;
 
 export function App() {
   const [screen, setScreen] = useState<Screen | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [minStretch, setMinStretch] = useState("");
-  const [coin, setCoin] = useState("");
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [sort, setSort] = useState<Sort>(SETUPS.sort); // the server's order: |stretch|, largest first
 
   // The last saved screen shows on load, so it survives a restart without a refresh.
   useEffect(() => {
@@ -74,7 +122,11 @@ export function App() {
     }
   }
 
-  const rows = filterRows(screen?.pairs ?? [], minStretch, coin);
+  const rows = sortRows(filterRows(screen?.pairs ?? [], filters), sort);
+  const setFilter = (key: keyof Filters) => (e: { target: { value: string } }) =>
+    setFilters((f) => ({ ...f, [key]: e.target.value }));
+  const sortBy = (key: SortKey) =>
+    setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 1240, margin: "1.5rem auto", padding: "0 1rem" }}>
@@ -94,7 +146,7 @@ export function App() {
       {loading ? (
         <p>Loading the last screen…</p>
       ) : !screen ? (
-        <p>No screen yet. Click Refresh to screen every pair of the top 20 Bybit USDT perpetuals.</p>
+        <p>No screen yet. Click Refresh to screen every pair of the top 100 Bybit USDT perpetuals.</p>
       ) : (
         <>
           <p>
@@ -108,20 +160,48 @@ export function App() {
               : screen.skipped.map((s) => `${s.symbol} (${s.reason})`).join("; ")}
           </p>
 
-          <p style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+          <p style={{ display: "flex", gap: "1rem 1.5rem", flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setFilters(SETUPS.filters);
+                setSort(SETUPS.sort);
+              }}
+              title="Strong pairs stretched 2 or more either way, most stretched first."
+            >
+              Setups
+            </button>
+            <button type="button" onClick={() => setFilters(NO_FILTERS)}>
+              Clear
+            </button>
             <label>
               Minimum stretch{" "}
-              <input
-                type="number"
-                min={0}
-                step={0.5}
-                value={minStretch}
-                onChange={(e) => setMinStretch(e.target.value)}
-                style={{ width: "5rem" }}
-              />
+              <input type="number" min={0} step={0.5} value={filters.minStretch} onChange={setFilter("minStretch")} style={narrow} />
             </label>
             <label>
-              Coin <input type="search" value={coin} onChange={(e) => setCoin(e.target.value)} placeholder="e.g. BTC" />
+              Minimum score{" "}
+              <input type="number" min={0} max={10} step={1} value={filters.minScore} onChange={setFilter("minScore")} style={narrow} />
+            </label>
+            <label>
+              Label{" "}
+              <select value={filters.label} onChange={setFilter("label")}>
+                <option value="">Any</option>
+                {LABELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Days to half-close from{" "}
+              <input type="number" min={0} value={filters.minHalfLife} onChange={setFilter("minHalfLife")} style={narrow} />
+            </label>
+            <label>
+              to <input type="number" min={0} value={filters.maxHalfLife} onChange={setFilter("maxHalfLife")} style={narrow} />
+            </label>
+            <label>
+              Coin <input type="search" value={filters.coin} onChange={setFilter("coin")} placeholder="e.g. BTC" />
             </label>
             <span>
               Showing {rows.length} of {screen.pairs.length} pairs
@@ -129,17 +209,28 @@ export function App() {
           </p>
 
           <div style={{ overflowX: "auto" }}>
-            <table style={{ borderCollapse: "collapse", minWidth: 760 }}>
+            <table style={{ borderCollapse: "collapse", minWidth: 1200 }}>
               <thead>
                 <tr>
-                  {COLUMNS.map((c) => (
-                    <th key={c.label} title={c.hint} scope="col" style={{ ...cell, textAlign: "left" }}>
-                      {c.label}{" "}
-                      <span aria-label={c.hint} style={{ color: "#666", cursor: "help" }}>
-                        ?
-                      </span>
-                    </th>
-                  ))}
+                  {COLUMNS.map((c) => {
+                    const sorted = sort.key === c.sort ? sort.dir : null;
+                    return (
+                      <th
+                        key={c.label}
+                        title={c.hint}
+                        scope="col"
+                        aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none"}
+                        style={{ ...cell, textAlign: "left" }}
+                      >
+                        <button type="button" onClick={() => sortBy(c.sort)} style={headerButton}>
+                          {c.label} {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : ""}
+                        </button>{" "}
+                        <span aria-label={c.hint} style={{ color: "#666", cursor: "help" }}>
+                          ?
+                        </span>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>

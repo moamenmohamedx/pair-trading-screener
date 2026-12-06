@@ -3,6 +3,7 @@
 import { expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Half, Score, ScoreInput } from "../src/stats/score";
 
 export interface ReferenceCase {
   name: string;
@@ -16,11 +17,31 @@ export interface ReferenceCase {
   pValue: number;
   cointegrated: boolean;
   stretch: number;
+  halves: [Half, Half];
+  halfLife: number | null;
+  /** The case screened alone, so its adjusted p-value is its raw one. */
+  score: Score;
+}
+
+export interface ReferencePair {
+  symbolA: string;
+  symbolB: string;
+  beta: number;
+  pValue: number;
+  pAdjusted: number;
+  halves: [Half, Half];
+  halfLife: number | null;
+  score: Score;
 }
 
 export const reference = JSON.parse(readFileSync(join(import.meta.dir, "cases.json"), "utf8")) as {
   cases: ReferenceCase[];
   mackinnon: { stat: number; pValue: number }[];
+  noReversion: { a: number[]; b: number[]; beta: number; halfLife: null };
+  fdr: { pValues: number[]; adjusted: number[] };
+  /** Four coins screened together: every pair, Benjamini-Hochberg across all of them. */
+  screen: { closes: Record<string, number[]>; pairs: ReferencePair[] };
+  scoreRules: { name: string; input: ScoreInput; expected: Score }[];
 };
 
 /** Relative difference at most 1e-6, or absolute at most 1e-9 near zero. */

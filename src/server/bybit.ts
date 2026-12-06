@@ -12,8 +12,11 @@ export interface DailyClose {
 export interface MarketData {
   /** Crypto USDT perpetuals that are trading, most 24-hour turnover first. */
   universe(): Promise<Fetched<string[]>>;
-  /** The latest daily candles, oldest first. The newest may still be forming. */
-  dailyCloses(symbol: string): Promise<Fetched<DailyClose[]>>;
+  /**
+   * The latest daily candles, oldest first, from day `since` (YYYY-MM-DD) on when it is given.
+   * The newest may still be forming.
+   */
+  dailyCloses(symbol: string, since?: string): Promise<Fetched<DailyClose[]>>;
 }
 
 const BASE = "https://api.bybit.com";
@@ -84,12 +87,14 @@ export function bybitClient(fetchFn: typeof fetch = fetch): MarketData {
       return { ok: true, data: symbols };
     },
 
-    async dailyCloses(symbol) {
+    async dailyCloses(symbol, since) {
+      // 200 candles cover the 180-day window from any `since` inside it.
       const kline = await get<{ list: string[][] }>("/v5/market/kline", {
         category: "linear",
         symbol,
         interval: "D",
         limit: "200",
+        ...(since ? { start: String(Date.parse(since)) } : {}),
       });
       if (!kline.ok) return kline;
       // Each row is [startMs, open, high, low, close, volume, turnover] as strings, newest first.

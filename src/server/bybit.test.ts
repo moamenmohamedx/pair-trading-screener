@@ -60,6 +60,14 @@ test("daily closes come oldest first, each dated by its candle's UTC start", asy
   });
 });
 
+test("closes from a given day ask Bybit to start at that day's UTC midnight", async () => {
+  const market = client((url) => {
+    expect(url.searchParams.get("start")).toBe(String(Date.UTC(2026, 11, 5)));
+    return ok({ symbol: "BTCUSDT", category: "linear", list: [["1796428800000", "89000", "90200", "88800", "90100", "2345", "222"]] });
+  });
+  expect(await market.dailyCloses("BTCUSDT", "2026-12-05")).toEqual({ ok: true, data: [{ day: "2026-12-05", close: 90100 }] });
+});
+
 test("Bybit refusing, an HTTP error and a network error all become a reason, never a throw", async () => {
   const refused = client(() => Response.json({ retCode: 10001, retMsg: "params error: symbol invalid", result: {} }));
   expect(await refused.dailyCloses("NOPEUSDT")).toEqual({

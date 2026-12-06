@@ -10,3 +10,13 @@ const fourDigits = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 
 export function formatHedgeRatio(beta: number): string {
   return fourDigits.format(beta);
 }
+
+/** A p-value to 4 decimals, "<0.0001" below that: never scientific notation. */
+export function formatPValue(p: number): string {
+  return p < 0.00005 ? "<0.0001" : p.toFixed(4);
+}
+
+/** Days to half-close to one decimal, or that the gap does not close. */
+export function formatHalfLife(days: number | null): string {
+  return days === null ? "does not close" : `${days.toFixed(1)} days`;
+}

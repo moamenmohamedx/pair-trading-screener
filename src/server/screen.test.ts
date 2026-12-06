@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "bun:sqlite";
 import { openDb } from "./db";
-import { fakeMarket, walk } from "./fake-market";
-import { expectClose, reference } from "../../reference/answers";
-import { dataDateAt, runScreen } from "./screen";
+import { fakeMarket, walk, type FetchLog } from "./fake-market";
+import { expectClose, reference, type ReferencePair } from "../../reference/answers";
+import { dataDateAt, runScreen, type PairRow } from "./screen";
 
 let dir: string;
 let db: Database;
@@ -76,5 +76,61 @@ test("each stored row carries the reference answers for its pair, with A the fir
     expectClose(row!.pValue, c.pValue, `${c.name} p-value`);
     expectClose(row!.stretch, c.stretch, `${c.name} stretch`);
     expect(row!.cointegrated).toBe(c.cointegrated);
+    expectReferencePair(row!, { ...c, pAdjusted: c.pValue }, c.name); // one pair: BH with m = 1 changes nothing
   }
+});
+
+test("the adjusted p-value and the score are taken across every pair in the screen", async () => {
+  const { closes, pairs } = reference.screen;
+  const symbols = Object.keys(closes);
+  const result = await runScreen(db, fakeMarket(symbols, closes, "2026-12-05"), now, { size: symbols.length });
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.screen.pairs).toHaveLength(pairs.length);
+  for (const ref of pairs) {
+    const row = result.screen.pairs.find((p) => p.symbolA === ref.symbolA && p.symbolB === ref.symbolB)!;
+    expectClose(row.pValue, ref.pValue, `${ref.symbolA}/${ref.symbolB} p-value`);
+    expectReferencePair(row, ref, `${ref.symbolA}/${ref.symbolB}`);
+  }
+});
+
+function expectReferencePair(row: PairRow, ref: Omit<ReferencePair, "symbolA" | "symbolB">, what: string): void {
+  expectClose(row.pAdjusted, ref.pAdjusted, `${what} adjusted p`);
+  if (ref.halfLife === null) expect(row.halfLife).toBeNull();
+  else expectClose(row.halfLife!, ref.halfLife, `${what} half-life`);
+  row.halves.forEach((h, i) => {
+    expectClose(h.pValue, ref.halves[i]!.pValue, `${what} half ${i + 1} p-value`);
+    expectClose(h.beta, ref.halves[i]!.beta, `${what} half ${i + 1} beta`);
+  });
+  expect(row.score).toEqual(ref.score);
+}
+
+test("stored closes are reused: a refresh fetches only the days after the last one stored", async () => {
+  const universe = ["AUSDT", "BUSDT"];
+  const coins = (extra: number) => ({ AUSDT: walk(8, 200 + extra), BUSDT: walk(9, 200 + extra) });
+  const calls: FetchLog = [];
+  const first = await runScreen(db, fakeMarket(universe, coins(0), "2026-12-05", calls), now, { size: 2 });
+  // The first fetch asks from the window's first day.
+  expect(calls).toEqual([
+    { symbol: "AUSDT", since: "2026-06-09" },
+    { symbol: "BUSDT", since: "2026-06-09" },
+  ]);
+
+  calls.length = 0;
+  const again = await runScreen(db, fakeMarket(universe, coins(0), "2026-12-05", calls), now, { size: 2 });
+  expect(calls).toEqual([]);
+
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  const next = await runScreen(db, fakeMarket(universe, coins(1), "2026-12-06", calls), tomorrow, { size: 2 });
+  expect(calls).toEqual([
+    { symbol: "AUSDT", since: "2026-12-06" },
+    { symbol: "BUSDT", since: "2026-12-06" },
+  ]);
+  if (!first.ok || !again.ok || !next.ok) throw new Error("screen failed");
+  expect(again.screen.pairs).toEqual(first.screen.pairs);
+  // The new day is screened from the stored closes plus the one fetched.
+  const empty = openDb(":memory:");
+  const fresh = await runScreen(empty, fakeMarket(universe, coins(1), "2026-12-06"), tomorrow, { size: 2 });
+  empty.close();
+  if (!fresh.ok) throw new Error(fresh.reason);
+  expect(next.screen.pairs).toEqual(fresh.screen.pairs);
 });

@@ -4,13 +4,22 @@ import type { MarketData } from "./bybit";
 /** A coin's closes (oldest first, the last one on `lastDay`), or the reason its fetch fails. */
 export type FakeCoin = number[] | string;
 
-export function fakeMarket(universe: string[] | string, coins: Record<string, FakeCoin>, lastDay: string): MarketData {
+/** Every `dailyCloses` call the fake answered, in order. */
+export type FetchLog = { symbol: string; since: string | undefined }[];
+
+export function fakeMarket(
+  universe: string[] | string,
+  coins: Record<string, FakeCoin>,
+  lastDay: string,
+  calls: FetchLog = [],
+): MarketData {
   const lastMs = Date.parse(lastDay);
   return {
     async universe() {
       return typeof universe === "string" ? { ok: false, reason: universe } : { ok: true, data: universe };
     },
-    async dailyCloses(symbol) {
+    async dailyCloses(symbol, since) {
+      calls.push({ symbol, since });
       const coin = coins[symbol];
       if (coin === undefined) throw new Error(`the fake has no coin ${symbol}`);
       if (typeof coin === "string") return { ok: false, reason: coin };
@@ -18,7 +27,7 @@ export function fakeMarket(universe: string[] | string, coins: Record<string, Fa
         day: new Date(lastMs - (coin.length - 1 - i) * 86_400_000).toISOString().slice(0, 10),
         close,
       }));
-      return { ok: true, data };
+      return { ok: true, data: data.filter((c) => since === undefined || c.day >= since) };
     },
   };
 }
