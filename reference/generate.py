@@ -60,7 +60,15 @@ def inputs():
         "independent": (random_walk(60.0), random_walk(100.0)),
         "ar2-residual": (5.0 + 1.2 * b3 + ar_noise([0.2, 0.6], 1.0), b3),
         "slow-reversion": (10.0 + 0.5 * b4 + ar_noise([0.97], 1.0), b4),
+        # Drawn last so the cases above keep their numbers.
+        "borderline": borderline(),
     }
+
+
+def borderline():
+    # Reverts, but not convincingly: its p-value lands between 0.05 and 0.10, which pins the 5% cut-off.
+    b = random_walk(150.0)
+    return 20.0 + 0.9 * b + ar_noise([0.9], 1.0), b
 
 
 def case(name, a, b):
@@ -102,6 +110,7 @@ def main():
     assert any(c["stat"] <= -2.62 for c in cases), "a case must use the small-p polynomial"
     assert any(c["stat"] > -2.62 for c in cases), "a case must use the large-p polynomial"
     assert any(c["cointegrated"] for c in cases) and not all(c["cointegrated"] for c in cases)
+    assert 0.05 < by_name["borderline"]["pValue"] < 0.10, "a case must sit just above the 5% cut-off"
 
     grid = [-20, -18.9, -6, -4, -3.5, -3, -2.62, -2.5, -1, 0, 0.5, 1]
     out = {

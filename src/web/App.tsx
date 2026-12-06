@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PairRow, Screen } from "../server/screen";
+import { filterRows } from "./filter";
 
 // Every column, named once with the PRD's plain-English words and a one-line hover hint
 // written for someone who is not a statistician. `full` is the stored value shown on hover.
@@ -35,6 +36,8 @@ const COLUMNS: { label: string; hint: string; show: (p: PairRow) => string; full
   },
 ];
 
+// The browser could not reach the app's own server (it stopped, or the connection dropped).
+const NO_SERVER = "the app's server did not answer. Is it still running?";
 const signed = (s: string) => (s.startsWith("-") ? s : `+${s}`);
 const cell = { padding: "0.3rem 0.6rem", borderBottom: "1px solid #ddd", whiteSpace: "nowrap" } as const;
 
@@ -51,7 +54,7 @@ export function App() {
     fetch("/api/screen/latest")
       .then((res) => res.json() as Promise<{ screen: Screen | null }>)
       .then((body) => setScreen(body.screen))
-      .catch((err) => setError(`Could not load the last screen: ${err}`))
+      .catch(() => setError(`Could not load the last screen: ${NO_SERVER}`))
       .finally(() => setLoading(false));
   }, []);
 
@@ -62,20 +65,15 @@ export function App() {
       const res = await fetch("/api/screen/refresh", { method: "POST" });
       const body = (await res.json().catch(() => ({}))) as { screen?: Screen; error?: string };
       if (res.ok && body.screen) setScreen(body.screen);
-      else setError(`Refresh failed: ${body.error ?? `HTTP ${res.status}`}. Showing the last screen.`);
-    } catch (err) {
-      setError(`Refresh failed: ${err}. Showing the last screen.`);
+      else setError(`Refresh failed: ${body.error ?? `the app's server answered ${res.status}`}.`);
+    } catch {
+      setError(`Refresh failed: ${NO_SERVER}`);
     } finally {
       setRefreshing(false);
     }
   }
 
-  const min = Number(minStretch) || 0;
-  const search = coin.trim().toUpperCase();
-  // The server sends pairs sorted by |stretch|; filtering keeps that order.
-  const rows = (screen?.pairs ?? []).filter(
-    (p) => Math.abs(p.stretch) >= min && (!search || p.symbolA.includes(search) || p.symbolB.includes(search)),
-  );
+  const rows = filterRows(screen?.pairs ?? [], minStretch, coin);
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 1240, margin: "1.5rem auto", padding: "0 1rem" }}>
@@ -88,6 +86,7 @@ export function App() {
       {error && (
         <p role="alert" style={{ color: "#b00020" }}>
           {error}
+          {screen && ` Still showing the screen dated ${screen.dataDate}.`}
         </p>
       )}
 

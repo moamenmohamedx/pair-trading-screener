@@ -15,3 +15,10 @@ export function createApp(db: Database, market: MarketData): Hono {
   });
   return app;
 }
+
+// Serves the app on localhost only. A refresh against live Bybit takes 10 to 20 seconds and
+// sends nothing until it is done, which Bun's default 10-second idle timeout would cut off.
+// Each Bybit request has its own 10-second timeout, so the idle timeout is turned off.
+export function serve(app: Hono, port: number) {
+  return Bun.serve({ port, hostname: "127.0.0.1", idleTimeout: 0, fetch: app.fetch });
+}

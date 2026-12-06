@@ -83,6 +83,13 @@ export async function runScreen(
     }
     closes.set(symbol, window);
   }
+  // A screen is always `size` coins. A short one (a connection that dropped mid-walk) is a
+  // failed refresh, not a screen: saving it would replace the last good screen for this date.
+  if (closes.size < size) {
+    const last = skipped[skipped.length - 1];
+    const why = last ? `; last skipped: ${last.symbol} (${last.reason})` : "";
+    return { ok: false, reason: `only ${closes.size} of ${size} coins could be screened${why}` };
+  }
 
   const symbols = [...closes.keys()].sort();
   const pairs: PairRow[] = [];

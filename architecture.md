@@ -44,7 +44,7 @@
 
 ## Boundaries
 - No secrets: Bybit's public market data needs no key. There is no `.env` beyond `PORT` and `DATA_DIR`.
-- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. Requests time out after 10 seconds and respect Bybit's rate limits.
+- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. A refresh that cannot screen the full number of coins (20 in Phase 1) is a failure too, and saves nothing. Requests to Bybit time out after 10 seconds each and respect Bybit's rate limits; the server itself has no idle timeout, because a refresh takes longer than Bun's default 10 seconds.
 - Tests never call Bybit: the client is replaced with a fake that serves fixed closes.
 - Local only: the server binds to `127.0.0.1`; no auth, because it is single user on localhost.
 

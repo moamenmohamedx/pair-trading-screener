@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { serveStatic } from "hono/bun";
-import { createApp } from "./app";
+import { createApp, serve } from "./app";
 import { bybitClient } from "./bybit";
 import { openDb } from "./db";
 
@@ -12,5 +12,5 @@ const app = createApp(db, bybitClient());
 app.use("/*", serveStatic({ root: "./dist" }));
 app.get("*", serveStatic({ path: "./dist/index.html" }));
 
-Bun.serve({ port, hostname: "127.0.0.1", fetch: app.fetch });
+serve(app, port);
 console.log(`App on http://127.0.0.1:${port}`);
