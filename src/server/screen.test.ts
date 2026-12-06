@@ -76,6 +76,7 @@ test("progress reports fetching every coin, testing every pair, then saving", as
   if (!result.ok) throw new Error(result.reason);
   expect(progress).toEqual([
     { stage: "listing" },
+    { stage: "fetching", done: 0, total: 4 },
     { stage: "fetching", done: 1, total: 4 },
     { stage: "fetching", done: 2, total: 4 },
     { stage: "fetching", done: 3, total: 4 },

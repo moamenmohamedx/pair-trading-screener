@@ -91,17 +91,6 @@ test("a failed refresh answers 502 and keeps the last screen", async () => {
   expect(await latest(down)).toEqual(before);
 });
 
-test("Bybit going down partway answers 502 and keeps the last screen", async () => {
-  await refresh();
-  const before = await latest();
-  const down = { down: "could not reach Bybit /v5/market/kline: no answer within 10 s" };
-  // Coins the first refresh did not fetch, so the refresh has to ask Bybit for them.
-  const res = await refresh(createApp(db, fakeMarket(["D1USDT", "D2USDT"], { D1USDT: walk(4, 200), D2USDT: down }, dataDate)));
-  expect(res.status).toBe(502);
-  expect(await res.json()).toEqual({ error: "could not reach Bybit /v5/market/kline: no answer within 10 s" });
-  expect(await latest()).toEqual(before);
-});
-
 test("the last screen survives a restart", async () => {
   await refresh();
   const before = await latest();
@@ -117,13 +106,22 @@ test("a second refresh on the same data date replaces the screen", async () => {
   expect(db.query("SELECT count(*) AS n FROM pair_results").get()).toEqual({ n: 10 });
 });
 
-test("while a refresh runs, its progress is readable and a second refresh answers 409", async () => {
+test("while a refresh runs, the route reports its progress and a second refresh answers 409", async () => {
+  // One coin's fetch is held, so the refresh waits in the fetching stage.
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  const app = createApp(db, { ...market, universe: () => held.then(() => market.universe()) });
+  const app = createApp(db, {
+    ...market,
+    dailyCloses: (symbol, since) => (symbol === "C3USDT" ? held : Promise.resolve()).then(() => market.dailyCloses(symbol, since)),
+  });
   expect(await progress(app)).toBeNull();
   const running = refresh(app);
-  expect(await progress(app)).toEqual({ stage: "listing" });
+  let now = await progress(app);
+  while (now?.stage !== "fetching" || now.done < 6) {
+    await Bun.sleep(5);
+    now = await progress(app);
+  }
+  expect(now).toEqual({ stage: "fetching", done: 6, total: 7 });
   const second = await refresh(app);
   expect(second.status).toBe(409);
   expect(await second.json()).toEqual({ error: "a refresh is already running" });

@@ -120,6 +120,7 @@ export async function runScreen(
       onProgress?.({ stage: "fetching", done: ++fetched, total: universe.data.length });
     }
   };
+  onProgress?.({ stage: "fetching", done: 0, total: universe.data.length });
   await Promise.all(Array.from({ length: FETCH_CONCURRENCY }, lane));
   // Bybit down or blocked is a failed refresh, not a screen: saving one with most coins
   // skipped would replace the last good screen for this date. Candles stored so far are kept.
@@ -142,7 +143,7 @@ export async function runScreen(
     analysed = await analyseEveryPair(
       symbols,
       symbols.map((s) => closes.get(s)!),
-      (done, total) => onProgress?.({ stage: "testing", done, total }),
+      { onProgress: (done, total) => onProgress?.({ stage: "testing", done, total }) },
     );
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };

@@ -102,38 +102,59 @@ export function App() {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [sort, setSort] = useState<Sort>(SETUPS.sort); // the server's order: |stretch|, largest first
 
-  const loadLatest = () =>
+  // The createdAt of the screen on show when this page began watching a refresh it did not start
+  // (another tab's, or one running before a reload); null with no screen yet, undefined when
+  // it is not watching one.
+  const [watchedFrom, setWatchedFrom] = useState<string | null | undefined>(undefined);
+
+  const fetchLatest = () =>
     fetch("/api/screen/latest")
       .then((res) => res.json() as Promise<{ screen: Screen | null }>)
-      .then((body) => setScreen(body.screen));
+      .then((body) => body.screen);
   const loadProgress = () =>
     fetch("/api/screen/refresh")
       .then((res) => res.json() as Promise<{ progress: Progress | null }>)
       .then((body) => body.progress);
 
+  // A refresh this page watched has ended: show what it saved. The server keeps no failure
+  // reason, so a refresh that saved nothing can only be reported as not finished.
+  async function endWatch(from: string | null) {
+    const latest = await fetchLatest();
+    setScreen(latest);
+    if ((latest?.createdAt ?? null) === from) setError("Refresh failed: the refresh started in another tab, or before a reload, did not finish.");
+    setWatchedFrom(undefined);
+  }
+
   // The last saved screen shows on load, so it survives a restart without a refresh, along
   // with the progress of a refresh already running (started before a reload, say).
   useEffect(() => {
-    loadLatest()
+    fetchLatest()
+      .then(async (shown) => {
+        setScreen(shown);
+        const p = await loadProgress();
+        setProgress(p);
+        if (p !== null) setWatchedFrom(shown?.createdAt ?? null);
+      })
       .catch(() => setError(`Could not load the last screen: ${NO_SERVER}`))
       .finally(() => setLoading(false));
-    loadProgress().then(setProgress, () => {});
   }, []);
 
-  // While a refresh runs, ask for its progress every second. The current screen stays on the
-  // page until the new one is saved; once the server says no refresh is running, the latest
-  // screen is loaded, which also picks up a refresh this page did not start.
+  // While a refresh runs, ask for its progress every second; the current screen stays on the
+  // page until the new one is saved. This page's own refresh ends with its POST's answer; one
+  // it is watching ends when the server says no refresh is running.
   const busy = refreshing || progress !== null;
   useEffect(() => {
     if (!busy) return;
     const timer = setInterval(() => {
-      loadProgress().then((p) => {
-        setProgress(p);
-        if (p === null) return loadLatest();
-      }, () => {});
+      loadProgress()
+        .then((p) => {
+          setProgress(p);
+          if (p === null && watchedFrom !== undefined) return endWatch(watchedFrom);
+        })
+        .catch(() => {}); // a missed poll is retried a second later
     }, 1000);
     return () => clearInterval(timer);
-  }, [busy]);
+  }, [busy, watchedFrom]);
 
   async function refresh() {
     setRefreshing(true);
@@ -141,13 +162,23 @@ export function App() {
     try {
       const res = await fetch("/api/screen/refresh", { method: "POST" });
       const body = (await res.json().catch(() => ({}))) as { screen?: Screen; error?: string };
+      if (res.status === 409) {
+        // Another tab's refresh is running: watch it instead.
+        const from = screen?.createdAt ?? null;
+        const p = await loadProgress();
+        setProgress(p);
+        if (p === null) await endWatch(from);
+        else setWatchedFrom(from);
+        return;
+      }
+      setProgress(null);
       if (res.ok && body.screen) setScreen(body.screen);
       else setError(`Refresh failed: ${body.error ?? `the app's server answered ${res.status}`}.`);
     } catch {
+      setProgress(null);
       setError(`Refresh failed: ${NO_SERVER}`);
     } finally {
       setRefreshing(false);
-      setProgress(null);
     }
   }
 

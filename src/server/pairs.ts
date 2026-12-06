@@ -23,22 +23,23 @@ const PAIRS_PER_WORKER = 2000;
 /**
  * Every pair i < j of `symbols` (with `closes` in the same order), in that order, so symbolA is
  * the first of the two. `onProgress` hears how many pairs are done as the results come in.
+ * `workers` defaults to one per spare core, fewer for a small screen.
  */
 export async function analyseEveryPair(
   symbols: string[],
   closes: number[][],
-  onProgress?: (done: number, total: number) => void,
+  { onProgress, workers }: { onProgress?: (done: number, total: number) => void; workers?: number } = {},
 ): Promise<AnalysedPair[]> {
   const total = (symbols.length * (symbols.length - 1)) / 2;
-  const count = Math.max(1, Math.min(navigator.hardwareConcurrency - 1, Math.ceil(total / PAIRS_PER_WORKER)));
+  const count = workers ?? Math.max(1, Math.min(navigator.hardwareConcurrency - 1, Math.ceil(total / PAIRS_PER_WORKER)));
   const slices: PairAnalysis[][] = Array.from({ length: count }, () => []);
-  const workers: Worker[] = [];
+  const started: Worker[] = [];
   let done = 0;
   try {
     await Promise.all(
       slices.map((slice, w) => {
         const worker = new Worker(new URL("./pairs-worker.ts", import.meta.url));
-        workers.push(worker);
+        started.push(worker);
         return new Promise<void>((resolve, reject) => {
           worker.onmessage = ({ data }: MessageEvent<PairsMessage>) => {
             slice.push(...data.results);
@@ -53,7 +54,7 @@ export async function analyseEveryPair(
       }),
     );
   } finally {
-    for (const worker of workers) worker.terminate();
+    for (const worker of started) worker.terminate();
   }
 
   const results = slices.flat();

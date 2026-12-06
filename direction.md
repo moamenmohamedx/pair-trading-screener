@@ -1,6 +1,6 @@
 # Direction
 
-Pair Screener is a local web app that shows one trader which Bybit crypto pairs are genuinely cointegrated on daily bars and how stretched their spread is right now.
+Pair Screener is a local web app that shows one trader which Bybit USDT perpetual pairs are genuinely cointegrated on daily bars and how stretched their spread is right now.
 
 ## It is
 - A screener: every pair of the Bybit USDT perpetuals with 180 days of closes, tested on daily closes, with the cointegrated ones ranked.
