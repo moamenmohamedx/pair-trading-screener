@@ -81,7 +81,7 @@ The rules above are fixed and checked against the reference answers like every o
 
 ## Outcome
 
-- One refresh screens every Bybit USDT perpetual with at least 180 days of daily history (546 coins, about 149,000 pairs on 6 Dec 2026) and shows every cointegrated pair with its relationship score and label, stretch, hedge ratio and days to half-close, all in plain English.
+- One refresh screens every crypto Bybit USDT perpetual with at least 180 days of daily history (crypto only: tokenized stocks, ETFs, commodities and forex perpetuals are excluded) and shows every cointegrated pair with its relationship score and label, stretch, hedge ratio and days to half-close, all in plain English.
 - The owner filters to the stretched, Strong pairs in one click ("Setups") or with filters for stretch, score, label, days to half-close and coin.
 - Opening a pair shows a one-sentence plain-English summary, its stretch history and how every number was calculated, and one click opens the spread on TradingView.
 - Every number matches an independent reference calculation, and the screener's flagged pairs can be compared with random pairs.
@@ -96,7 +96,7 @@ The rules above are fixed and checked against the reference answers like every o
 
 ## Acceptance
 
-- [ ] One refresh screens every Bybit USDT perpetual with at least 180 days of daily history and lists every cointegrated pair; non-cointegrated pairs are tested but not shown.
+- [ ] One refresh screens every crypto Bybit USDT perpetual with at least 180 days of daily history and lists every cointegrated pair; non-cointegrated pairs are tested but not shown.
 - [ ] The "Setups" preset (|stretch| ≥ 2 and label Strong) shows only pairs meeting both, sorted by |stretch|.
 - [ ] Every statistic shown (hedge ratio, test result, p-values, stretch, days to half-close) and every score point matches the reference answers within the stated tolerance.
 - [ ] Every column uses the plain-English names above, with the statistical name on the detail page.
@@ -137,9 +137,9 @@ The factory files one phase at a time. Each phase leaves the product working.
 ### Phase 2b: Every coin, only the real pairs
 
 - **Proves:** the screener covers the whole Bybit market and shows the owner only what matters.
-- **Outcome:** Refresh screens every Bybit USDT perpetual that is trading and has at least 180 days of daily history (546 coins and about 149,000 pairs on 6 Dec 2026), not just the top 100. The table lists only cointegrated pairs, as defined in "What the owner sees".
+- **Outcome:** Refresh screens every crypto Bybit USDT perpetual that is trading and has at least 180 days of daily history, not just the top 100. Tokenized stocks, ETFs, commodities and forex perpetuals are excluded (owner decision, 6 Dec 2026). The table lists only cointegrated pairs, as defined in "What the owner sees".
 - **Acceptance:**
-  - [ ] The universe is every Bybit USDT linear perpetual with status Trading. Coins with fewer than 180 daily closes are listed as skipped with how many days they have; a failed fetch is listed as skipped with its reason.
+  - [ ] The universe is every crypto Bybit USDT linear perpetual with status Trading; non-crypto instruments (stocks, ETFs, commodities, forex) are excluded and not counted as skipped. Coins with fewer than 180 daily closes are listed as skipped with how many days they have; a failed fetch is listed as skipped with its reason.
   - [ ] Every pair of the eligible coins is tested and stored, and the Benjamini–Hochberg adjustment runs across all of them.
   - [ ] The table lists only pairs with adjusted p-value below 0.05; the screen shows "<n> pairs tested · <m> cointegrated".
   - [ ] All existing filters, sorting and the Setups button work on the cointegrated pairs without a new refresh.
@@ -192,6 +192,7 @@ The factory files one phase at a time. Each phase leaves the product working.
 - Binance or any second exchange.
 - Intraday timeframes.
 - Showing non-cointegrated pairs; they are tested but never listed.
+- Non-crypto perpetuals (tokenized stocks, ETFs, commodities, forex); the screener is crypto only.
 - Liquidity or shortability filters; every Bybit USDT perpetual can be shorted, and the owner's size is small.
 - A profit-and-loss backtester, fees or funding-rate modelling.
 - Accounts, logins, or use by anyone but the owner.
