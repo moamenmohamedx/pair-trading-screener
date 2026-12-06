@@ -20,7 +20,7 @@
 - `src/server/db.ts`: the SQLite file and its tables (schema changes are additive), and `EVENT_TYPES`.
 - `src/server/main.ts`: production entry; `PORT`, `DATA_DIR` (default `data/`).
 - `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear tickers for the universe, daily klines for closes). It returns data or a typed failure, never throws into a route.
-- `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment, z-score, half-life, RSI. One module per concept, each with its own test against the reference answers.
+- `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment (Benjamini–Hochberg), z-score, half-life, the relationship score. One module per concept, each with its own test against the reference answers.
 - `src/server/screen.ts`: runs a screen: universe -> closes -> every pair through `src/stats/` -> stored results.
 - `src/web/`: the React UI. `App.tsx` holds the screener table; the pair detail view arrives in Phase 3.
 - `reference/`: `generate.py` and the JSON reference answers it writes, which are committed. Fixed input series live here too.
@@ -31,12 +31,12 @@
 ## Data
 - **Candle:** symbol, day (UTC date of the daily close), close. Fetched once and reused; a refresh only adds missing days.
 - **Screen:** one per data date: the date, the lookback window, the universe used and the coins skipped (with the reason). A second refresh on the same data date replaces it.
-- **Pair result:** belongs to a screen; the two symbols, β, test statistic, p-value (raw and adjusted), cointegrated flag, quality, z-score, half-life and spread RSI.
+- **Pair result:** belongs to a screen; the two symbols, β, test statistic, p-value (raw and adjusted), cointegrated flag, z-score, half-life, the first- and second-half p-values and β, the relationship score with the points of each of its four checks, and the label (Strong, Moderate, Weak).
 - **Event:** typed and timestamped (`EVENT_TYPES`), starting with `screen_completed`.
 - **Reversion check (Phase 4):** when it ran, its window, and the flagged and random reversion rates.
 
 ## Correctness
-- The reference answers come from statsmodels: `OLS` for β (A regressed on B, with a constant), `coint` (Engle-Granger, constant, no trend) for the test statistic and p-value, and the same z-score, half-life and RSI definitions written out in `generate.py`.
+- The reference answers come from statsmodels: `OLS` for β (A regressed on B, with a constant), `coint` (Engle-Granger, constant, no trend) for the test statistic and p-value, and the same z-score, half-life and relationship-score rules (from `PRD.md`) written out in `generate.py`.
 - Each definition is written once, in words, at the top of its `src/stats/` module and in `generate.py`, and both must agree.
 - Tolerance: a relative difference of 1e-6, or an absolute difference of 1e-9 near zero.
 - The day: the UTC daily close, matching Bybit's daily candle. The bar still forming is never used.
