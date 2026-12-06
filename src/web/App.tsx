@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import type { PairRow, Screen } from "../server/screen";
+import type { PairRow, Progress, Screen } from "../server/screen";
 import { LABELS } from "../stats/score";
 import { filterRows, NO_FILTERS, SETUPS, sortRows, type Filters, type Sort, type SortKey } from "./filter";
-import { formatFull, formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
+import { formatCount, formatFull, formatHalfLife, formatHedgeRatio, formatPValue, progressText } from "./format";
 
 // Every column, named once with the PRD's plain-English words and a one-line hover hint
 // written for someone who is not a statistician. `full` is the stored value shown on hover;
@@ -96,18 +96,65 @@ export function App() {
   const [screen, setScreen] = useState<Screen | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // The server's refresh progress: non-null while a refresh runs, whichever page started it.
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [sort, setSort] = useState<Sort>(SETUPS.sort); // the server's order: |stretch|, largest first
 
-  // The last saved screen shows on load, so it survives a restart without a refresh.
-  useEffect(() => {
+  // The createdAt of the screen on show when this page began watching a refresh it did not start
+  // (another tab's, or one running before a reload); null with no screen yet, undefined when
+  // it is not watching one.
+  const [watchedFrom, setWatchedFrom] = useState<string | null | undefined>(undefined);
+
+  const fetchLatest = () =>
     fetch("/api/screen/latest")
       .then((res) => res.json() as Promise<{ screen: Screen | null }>)
-      .then((body) => setScreen(body.screen))
+      .then((body) => body.screen);
+  const loadProgress = () =>
+    fetch("/api/screen/refresh")
+      .then((res) => res.json() as Promise<{ progress: Progress | null }>)
+      .then((body) => body.progress);
+
+  // A refresh this page watched has ended: show what it saved. The server keeps no failure
+  // reason, so a refresh that saved nothing can only be reported as not finished.
+  async function endWatch(from: string | null) {
+    const latest = await fetchLatest();
+    setScreen(latest);
+    if ((latest?.createdAt ?? null) === from) setError("Refresh failed: the refresh started in another tab, or before a reload, did not finish.");
+    setWatchedFrom(undefined);
+  }
+
+  // The last saved screen shows on load, so it survives a restart without a refresh, along
+  // with the progress of a refresh already running (started before a reload, say).
+  useEffect(() => {
+    fetchLatest()
+      .then(async (shown) => {
+        setScreen(shown);
+        const p = await loadProgress();
+        setProgress(p);
+        if (p !== null) setWatchedFrom(shown?.createdAt ?? null);
+      })
       .catch(() => setError(`Could not load the last screen: ${NO_SERVER}`))
       .finally(() => setLoading(false));
   }, []);
+
+  // While a refresh runs, ask for its progress every second; the current screen stays on the
+  // page until the new one is saved. This page's own refresh ends with its POST's answer; one
+  // it is watching ends when the server says no refresh is running.
+  const busy = refreshing || progress !== null;
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => {
+      loadProgress()
+        .then((p) => {
+          setProgress(p);
+          if (p === null && watchedFrom !== undefined) return endWatch(watchedFrom);
+        })
+        .catch(() => {}); // a missed poll is retried a second later
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [busy, watchedFrom]);
 
   async function refresh() {
     setRefreshing(true);
@@ -115,9 +162,20 @@ export function App() {
     try {
       const res = await fetch("/api/screen/refresh", { method: "POST" });
       const body = (await res.json().catch(() => ({}))) as { screen?: Screen; error?: string };
+      if (res.status === 409) {
+        // Another tab's refresh is running: watch it instead.
+        const from = screen?.createdAt ?? null;
+        const p = await loadProgress();
+        setProgress(p);
+        if (p === null) await endWatch(from);
+        else setWatchedFrom(from);
+        return;
+      }
+      setProgress(null);
       if (res.ok && body.screen) setScreen(body.screen);
       else setError(`Refresh failed: ${body.error ?? `the app's server answered ${res.status}`}.`);
     } catch {
+      setProgress(null);
       setError(`Refresh failed: ${NO_SERVER}`);
     } finally {
       setRefreshing(false);
@@ -134,8 +192,8 @@ export function App() {
     <main style={{ fontFamily: "system-ui, sans-serif", margin: "1.5rem 1rem" }}>
       <h1 style={{ marginBottom: "0.5rem" }}>Pair Screener</h1>
       <p style={{ marginTop: 0 }}>
-        <button type="button" onClick={refresh} disabled={refreshing}>
-          {refreshing ? "Refreshing…" : "Refresh"}
+        <button type="button" onClick={refresh} disabled={busy}>
+          {progress ? `${progressText(progress)}…` : refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </p>
       {error && (
@@ -148,19 +206,28 @@ export function App() {
       {loading ? (
         <p>Loading the last screen…</p>
       ) : !screen ? (
-        <p>No screen yet. Click Refresh to screen every pair of the top 100 Bybit USDT perpetuals.</p>
+        <p>No screen yet. Click Refresh to screen every pair of every Bybit USDT perpetual with 180 days of closes.</p>
       ) : (
         <>
           <p>
             Data date: <strong>{screen.dataDate}</strong> (latest daily close, UTC) · Lookback: {screen.lookback} daily
-            closes · {screen.universe.length} coins, {screen.pairs.length} pairs
+            closes · {formatCount(screen.universe.length)} coins · {formatCount(screen.pairsTested)} pairs tested ·{" "}
+            {formatCount(screen.pairs.length)} cointegrated
           </p>
-          <p>
-            Skipped:{" "}
-            {screen.skipped.length === 0
-              ? "none"
-              : screen.skipped.map((s) => `${s.symbol} (${s.reason})`).join("; ")}
-          </p>
+          {screen.skipped.length === 0 ? (
+            <p>Skipped: none</p>
+          ) : (
+            <details>
+              <summary>Skipped {formatCount(screen.skipped.length)} coins</summary>
+              <ul>
+                {screen.skipped.map((s) => (
+                  <li key={s.symbol}>
+                    {s.symbol}: {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <p style={{ display: "flex", gap: "1rem 1.5rem", flexWrap: "wrap", alignItems: "center" }}>
             <button
@@ -206,7 +273,7 @@ export function App() {
               Coin <input type="search" value={filters.coin} onChange={setFilter("coin")} placeholder="e.g. BTC" />
             </label>
             <span>
-              Showing {rows.length} of {screen.pairs.length} pairs
+              Showing {formatCount(rows.length)} of {formatCount(screen.pairs.length)} cointegrated pairs
             </span>
           </p>
 

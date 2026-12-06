@@ -27,7 +27,7 @@ test("stats reads the latest saved screen", async () => {
     const db = openDb(join(dir, "app.db"));
     // 4 coins make 6 pairs, so a coin count printed as pairs_screened would show.
     const coins = { AUSDT: walk(1, 200), BUSDT: walk(2, 200), CUSDT: walk(3, 200), DUSDT: walk(4, 200) };
-    await runScreen(db, fakeMarket(Object.keys(coins), coins, "2026-12-05"), new Date("2026-12-06T08:00:00Z"), { size: 4 });
+    await runScreen(db, fakeMarket(Object.keys(coins), coins, "2026-12-05"), new Date("2026-12-06T08:00:00Z"));
     db.close(); // close before the script opens it and before deleting the folder
     expect(stats(dir)).toBe(
       "screen_date: 2026-12-05\npairs_screened: 6\npairs_strong: 0\nsetups_last_7_days: 0\nreversion_flagged_vs_random: n/a\n",

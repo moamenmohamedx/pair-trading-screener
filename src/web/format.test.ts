@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatFull, formatHalfLife, formatHedgeRatio, formatPValue } from "./format";
+import { formatCount, formatFull, formatHalfLife, formatHedgeRatio, formatPValue, progressText } from "./format";
 
 test("hedge ratios show 4 significant digits as ordinary numbers, never scientific notation", () => {
   expect(formatHedgeRatio(28_416_442.577)).toBe("28,420,000");
@@ -29,4 +29,16 @@ test("hover values show every stored digit as an ordinary number, never scientif
   expect(formatFull(-1.51262584123456)).toBe("-1.51262584123456");
   expect(formatFull(0)).toBe("0");
   for (const x of [4.038803363274154e-7, 1.7e-12, 0.1, 1 / 3]) expect(Number(formatFull(x))).toBe(x);
+});
+
+test("counts show thousands separators", () => {
+  expect(formatCount(148_785)).toBe("148,785");
+  expect(formatCount(0)).toBe("0");
+});
+
+test("refresh progress reads as a few plain words with counts", () => {
+  expect(progressText({ stage: "listing" })).toBe("Listing coins");
+  expect(progressText({ stage: "fetching", done: 212, total: 843 })).toBe("Fetching 212/843 coins");
+  expect(progressText({ stage: "testing", done: 52_000, total: 148_785 })).toBe("Testing pairs 52,000/148,785");
+  expect(progressText({ stage: "saving" })).toBe("Saving");
 });

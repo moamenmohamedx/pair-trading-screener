@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { openDb } from "./db";
 import { latestScreen } from "./screen";
 
-test("opening a Phase 1 database adds the score columns and keeps its rows", () => {
+test("opening a Phase 1 database adds the score columns and the screen index, and keeps its rows", () => {
   const dir = mkdtempSync(join(tmpdir(), "db-test-"));
   try {
     const path = join(dir, "app.db");
@@ -24,6 +24,8 @@ test("opening a Phase 1 database adds the score columns and keeps its rows", () 
     const columns = (db.query("PRAGMA table_info(pair_results)").all() as { name: string }[]).map((c) => c.name);
     expect(columns).toContain("p_value_adj");
     expect(columns).toContain("label");
+    const indexes = (db.query("PRAGMA index_list(pair_results)").all() as { name: string }[]).map((i) => i.name);
+    expect(indexes).toContain("pair_results_screen");
     expect(db.query("SELECT count(*) AS n FROM pair_results").get()).toEqual({ n: 1 });
     // A screen stored before scores existed is not shown as if it had them.
     expect(latestScreen(db)).toBeNull();

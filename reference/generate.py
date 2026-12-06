@@ -182,6 +182,49 @@ def screen(series):
     return {"closes": {k: v.tolist() for k, v in series.items()}, "pairs": pairs}
 
 
+def fdr_screen():
+    """46 coins, every one of their 1,035 pairs: the raw p-value and Benjamini-Hochberg across all
+    of them. Ten clusters of three coins share a walk plus AR(1) noise, so some pairs stay
+    significant after adjusting; the other 16 coins are independent walks. Its own seed, so the
+    cases above keep their numbers."""
+    fdr_rng = np.random.default_rng(20261207)
+
+    def walk(start):
+        return start + np.cumsum(fdr_rng.normal(0.0, 1.0, N))
+
+    def noise(phi, scale):
+        e = np.zeros(N + 50)
+        shocks = fdr_rng.normal(0.0, scale, N + 50)
+        for t in range(1, len(e)):
+            e[t] = phi * e[t - 1] + shocks[t]
+        return e[50:]
+
+    series = []
+    for _ in range(10):
+        common = walk(300.0)
+        for _ in range(3):
+            series.append(fdr_rng.uniform(0.5, 2.0) * common + noise(fdr_rng.uniform(0.3, 0.9), fdr_rng.uniform(0.3, 1.5)))
+    series += [walk(300.0) for _ in range(16)]
+    closes = {f"F{i:02d}USDT": np.round(x, 6) for i, x in enumerate(series)}
+    assert all((x > 0).all() for x in closes.values()), "every price must be positive"
+
+    symbols = sorted(closes)
+    pairs = []
+    for i, x in enumerate(symbols):
+        for y in symbols[i + 1:]:
+            _stat, pvalue, _crit = coint(closes[x], closes[y], trend="c")
+            pairs.append({"symbolA": x, "symbolB": y, "pValue": float(pvalue)})
+    adjusted = multipletests([p["pValue"] for p in pairs], method="fdr_bh")[1]
+    for p, adj in zip(pairs, adjusted):
+        p["pAdjusted"] = float(adj)
+    assert len(pairs) >= 1000
+    assert any(p["pAdjusted"] < 0.05 for p in pairs), "some pairs must survive the adjustment"
+    assert any(p["pValue"] < 0.05 <= p["pAdjusted"] for p in pairs), "BH must take a pair across the 5% cut-off"
+    # No adjusted p-value sits within the tolerance of the cut-off, so which pairs are listed is exact.
+    assert all(abs(p["pAdjusted"] - 0.05) > 1e-6 for p in pairs)
+    return {"closes": {k: v.tolist() for k, v in closes.items()}, "pairs": pairs}
+
+
 def no_reversion():
     # A spread that grows away from its level: lambda > 0, so it does not revert.
     t = np.arange(N)
@@ -267,6 +310,7 @@ def main():
         "fdr": {"pValues": fdr_p, "adjusted": [float(x) for x in multipletests(fdr_p, method="fdr_bh")[1]]},
         "screen": screened,
         "scoreRules": rules,
+        "fdrScreen": fdr_screen(),
     }
     path = Path(__file__).with_name("cases.json")
     path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
@@ -274,6 +318,8 @@ def main():
         print(f"{c['name']}: beta={c['beta']:.4f} stat={c['stat']:.3f} lag={c['usedLag']} p={c['pValue']:.4f} z={c['stretch']:.3f} hl={c['halfLife']} score={c['score']}")
     for p in screened["pairs"]:
         print(f"{p['symbolA']}/{p['symbolB']}: p={p['pValue']:.4f} adj={p['pAdjusted']:.4f} hl={p['halfLife']} score={p['score']}")
+    fdr = out["fdrScreen"]["pairs"]
+    print(f"fdrScreen: {len(fdr)} pairs, {sum(p['pValue'] < 0.05 for p in fdr)} raw p < 0.05, {sum(p['pAdjusted'] < 0.05 for p in fdr)} adjusted p < 0.05")
 
 
 if __name__ == "__main__":

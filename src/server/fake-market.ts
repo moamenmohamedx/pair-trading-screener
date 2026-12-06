@@ -1,8 +1,11 @@
 // A fake Bybit for tests: fixed closes, no network. Tests never call Bybit.
 import type { MarketData } from "./bybit";
 
-/** A coin's closes (oldest first, the last one on `lastDay`), or the reason its fetch fails. */
-export type FakeCoin = number[] | string;
+/**
+ * A coin's closes (oldest first, the last one on `lastDay`), the reason its fetch fails, or
+ * `{ down }`: Bybit itself is unreachable when this coin is asked for.
+ */
+export type FakeCoin = number[] | string | { down: string };
 
 /** Every `dailyCloses` call the fake answered, in order. */
 export type FetchLog = { symbol: string; since: string | undefined }[];
@@ -23,6 +26,7 @@ export function fakeMarket(
       const coin = coins[symbol];
       if (coin === undefined) throw new Error(`the fake has no coin ${symbol}`);
       if (typeof coin === "string") return { ok: false, reason: coin };
+      if (!Array.isArray(coin)) return { ok: false, reason: coin.down, down: true };
       const data = coin.map((close, i) => ({
         day: new Date(lastMs - (coin.length - 1 - i) * 86_400_000).toISOString().slice(0, 10),
         close,

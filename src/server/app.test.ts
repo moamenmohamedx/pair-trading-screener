@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Database } from "bun:sqlite";
+import type { Hono } from "hono";
+import { reference } from "../../reference/answers";
 import { createApp, serve } from "./app";
 import { openDb } from "./db";
 import { fakeMarket, walk } from "./fake-market";
-import { dataDateAt, type Screen } from "./screen";
+import { dataDateAt, type Progress, type Screen } from "./screen";
 
 let dir: string;
 let db: Database;
@@ -22,25 +24,30 @@ afterEach(() => {
 });
 
 // The route screens as of the real clock, so the fake's history ends on today's data date.
-// 102 usable coins, so the default screen size of 100 is what stops the walk; a new listing
-// and a coin whose fetch fails sit near the top of the turnover order.
+// The reference "cointegrated" pair among three independent walks: 5 coins, 10 pairs tested,
+// and the API holds back the ones that are not cointegrated. A new listing and a coin Bybit
+// refuses sit among them.
 const dataDate = dataDateAt(new Date());
-const coins = Array.from({ length: 102 }, (_, i) => `C${String(i).padStart(3, "0")}USDT`);
+const linked = reference.cases.find((c) => c.name === "cointegrated")!;
 const market = fakeMarket(
-  [coins[0]!, "NEWUSDT", "DOWNUSDT", ...coins.slice(1)],
+  ["AUSDT", "BUSDT", "NEWUSDT", "C1USDT", "REFUSEDUSDT", "C2USDT", "C3USDT"],
   {
-    ...Object.fromEntries(coins.map((c, i) => [c, walk(i + 1, 200)])),
+    AUSDT: linked.a,
+    BUSDT: linked.b,
+    C1USDT: walk(1, 200),
+    C2USDT: walk(2, 200),
+    C3USDT: walk(3, 200),
     NEWUSDT: walk(99, 30),
-    DOWNUSDT: "could not reach Bybit",
+    REFUSEDUSDT: "Bybit refused /v5/market/kline: symbol invalid (retCode 10001)",
   },
   dataDate,
 );
 
-// Every test but the default-size one screens 5 coins (10 pairs), so the suite stays quick.
-const SMALL = { size: 5 };
-const refresh = (app = createApp(db, market, SMALL)) => app.request("/api/screen/refresh", { method: "POST" });
-const latest = async (app = createApp(db, market, SMALL)) =>
+const refresh = (app = createApp(db, market)) => app.request("/api/screen/refresh", { method: "POST" });
+const latest = async (app = createApp(db, market)) =>
   ((await (await app.request("/api/screen/latest")).json()) as { screen: Screen | null }).screen;
+const progress = async (app: Hono) =>
+  ((await (await app.request("/api/screen/refresh")).json()) as { progress: Progress | null }).progress;
 
 test("health answers ok", async () => {
   const res = await createApp(db, market).request("/health");
@@ -52,30 +59,35 @@ test("before the first refresh there is no screen", async () => {
   expect(await latest()).toBeNull();
 });
 
-test("refresh screens every pair of the top 100 coins, sorted by |stretch|, with its date, window and skipped coins", async () => {
-  const res = await refresh(createApp(db, market));
+test("refresh tests every pair of every eligible coin and sends only the cointegrated ones, sorted by |stretch|", async () => {
+  const res = await refresh();
   expect(res.status).toBe(200);
   const { screen } = (await res.json()) as { screen: Screen };
   expect(screen.dataDate).toBe(dataDate);
   expect(screen.lookback).toBe(180);
-  expect(screen.universe).toEqual(coins.slice(0, 100));
-  expect(screen.pairs).toHaveLength(4950);
-  const sizes = screen.pairs.map((p) => Math.abs(p.stretch));
-  expect(sizes).toEqual([...sizes].sort((x, y) => y - x));
+  expect(screen.universe).toEqual(["AUSDT", "BUSDT", "C1USDT", "C2USDT", "C3USDT"]);
   expect(screen.skipped).toEqual([
     { symbol: "NEWUSDT", reason: `only 30 of 180 daily closes up to ${dataDate}` },
-    { symbol: "DOWNUSDT", reason: "fetch failed: could not reach Bybit" },
+    { symbol: "REFUSEDUSDT", reason: "fetch failed: Bybit refused /v5/market/kline: symbol invalid (retCode 10001)" },
   ]);
+  expect(screen.pairsTested).toBe(10);
+  expect(db.query("SELECT count(*) AS n FROM pair_results").get()).toEqual({ n: 10 });
+  expect(screen.pairs.map((p) => `${p.symbolA}/${p.symbolB}`)).toContain("AUSDT/BUSDT");
+  expect(screen.pairs.length).toBeLessThan(10);
+  expect(screen.pairs.every((p) => p.score.real === 4 && p.pAdjusted < 0.05)).toBe(true);
+  const sizes = screen.pairs.map((p) => Math.abs(p.stretch));
+  expect(sizes).toEqual([...sizes].sort((x, y) => y - x));
   expect(await latest()).toEqual(screen);
-}, 60_000);
+});
 
 test("a failed refresh answers 502 and keeps the last screen", async () => {
   await refresh();
   const before = await latest();
-  const down = createApp(db, fakeMarket("Bybit answered HTTP 403 for /v5/market/tickers", {}, dataDate), SMALL);
+  const reason = "Bybit answered HTTP 403 for /v5/market/instruments-info: access refused (too many requests from this IP, or the region is blocked)";
+  const down = createApp(db, fakeMarket(reason, {}, dataDate));
   const res = await refresh(down);
   expect(res.status).toBe(502);
-  expect(await res.json()).toEqual({ error: "Bybit answered HTTP 403 for /v5/market/tickers" });
+  expect(await res.json()).toEqual({ error: reason });
   expect(await latest(down)).toEqual(before);
 });
 
@@ -94,26 +106,37 @@ test("a second refresh on the same data date replaces the screen", async () => {
   expect(db.query("SELECT count(*) AS n FROM pair_results").get()).toEqual({ n: 10 });
 });
 
-test("a refresh where too few coins can be fetched answers 502 and keeps the last screen", async () => {
-  await refresh();
-  const before = await latest();
-  const allDown = Object.fromEntries([...coins, "NEWUSDT", "DOWNUSDT"].map((c) => [c, "no answer within 10 s"]));
-  // Coins the first refresh did not reach, so none of their closes are stored yet.
-  const res = await refresh(createApp(db, fakeMarket(coins.slice(50), allDown, dataDate), SMALL));
-  expect(res.status).toBe(502);
-  expect(await res.json()).toEqual({
-    error: "only 0 of 5 coins could be screened; last skipped: C101USDT (fetch failed: no answer within 10 s)",
+test("while a refresh runs, the route reports its progress and a second refresh answers 409", async () => {
+  // One coin's fetch is held, so the refresh waits in the fetching stage.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const app = createApp(db, {
+    ...market,
+    dailyCloses: (symbol, since) => (symbol === "C3USDT" ? held : Promise.resolve()).then(() => market.dailyCloses(symbol, since)),
   });
-  expect(await latest()).toEqual(before);
+  expect(await progress(app)).toBeNull();
+  const running = refresh(app);
+  let now = await progress(app);
+  while (now?.stage !== "fetching" || now.done < 6) {
+    await Bun.sleep(5);
+    now = await progress(app);
+  }
+  expect(now).toEqual({ stage: "fetching", done: 6, total: 7 });
+  const second = await refresh(app);
+  expect(second.status).toBe(409);
+  expect(await second.json()).toEqual({ error: "a refresh is already running" });
+  release();
+  expect((await running).status).toBe(200);
+  expect(await progress(app)).toBeNull();
 });
 
 test("a refresh slower than Bun's default 10-second idle timeout still answers", async () => {
   const slow = { ...market, universe: () => Bun.sleep(15_000).then(() => market.universe()) };
-  const server = serve(createApp(db, slow, SMALL), 0);
+  const server = serve(createApp(db, slow), 0);
   try {
     const res = await fetch(`http://127.0.0.1:${server.port}/api/screen/refresh`, { method: "POST" });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { screen: Screen }).screen.pairs).toHaveLength(10);
+    expect(((await res.json()) as { screen: Screen }).screen.pairsTested).toBe(10);
   } finally {
     server.stop(true);
   }

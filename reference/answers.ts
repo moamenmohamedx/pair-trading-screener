@@ -42,6 +42,11 @@ export const reference = JSON.parse(readFileSync(join(import.meta.dir, "cases.js
   /** Four coins screened together: every pair, Benjamini-Hochberg across all of them. */
   screen: { closes: Record<string, number[]>; pairs: ReferencePair[] };
   scoreRules: { name: string; input: ScoreInput; expected: Score }[];
+  /** 46 coins screened together: all 1,035 pairs' raw p-values, Benjamini-Hochberg across all of them. */
+  fdrScreen: {
+    closes: Record<string, number[]>;
+    pairs: { symbolA: string; symbolB: string; pValue: number; pAdjusted: number }[];
+  };
 };
 
 /** Relative difference at most 1e-6, or absolute at most 1e-9 near zero. */
