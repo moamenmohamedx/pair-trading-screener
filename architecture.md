@@ -19,11 +19,11 @@
 - `src/server/app.ts`: the API: refresh a screen, read the latest screen, read one pair's detail, plus `/health`.
 - `src/server/db.ts`: the SQLite file and its tables (schema changes are additive), and `EVENT_TYPES`.
 - `src/server/main.ts`: production entry; `PORT`, `DATA_DIR` (default `data/`).
-- `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear tickers for the universe, daily klines for closes). It returns data or a typed failure, never throws into a route.
+- `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear instruments-info and tickers for the universe, daily klines for closes). The universe is trading USDT perpetuals on crypto only (Bybit's stock, ETF, commodity and forex perpetuals are left out by their `symbolType`), ranked by 24-hour turnover. It returns data or a typed failure, never throws into a route.
 - `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment (Benjamini–Hochberg), z-score, half-life, the relationship score. One module per concept, each with its own test against the reference answers.
 - `src/server/screen.ts`: runs a screen: universe -> closes -> every pair through `src/stats/` -> stored results.
 - `src/web/`: the React UI. `App.tsx` holds the screener table; the pair detail view arrives in Phase 3.
-- `reference/`: `generate.py` and the JSON reference answers it writes, which are committed. Fixed input series live here too.
+- `reference/`: `generate.py` and the JSON reference answers it writes (`cases.json`), which are committed, plus `answers.ts`, which loads them and holds the tolerance for the tests. Fixed input series live in the JSON too.
 - `scripts/stats.ts`: the bet's command; prints the same five lines with an empty database. `scripts/dev.ts`: the dev servers.
 - Tests are `*.test.ts` beside the code, run by `bun test`.
 - Data lives in one SQLite file under `data/`, created on first start, never committed.
@@ -39,6 +39,7 @@
 - The reference answers come from statsmodels: `OLS` for β (A regressed on B, with a constant), `coint` (Engle-Granger, constant, no trend) for the test statistic and p-value, and the same z-score, half-life and relationship-score rules (from `PRD.md`) written out in `generate.py`.
 - Each definition is written once, in words, at the top of its `src/stats/` module and in `generate.py`, and both must agree.
 - Tolerance: a relative difference of 1e-6, or an absolute difference of 1e-9 near zero.
+- P-values use MacKinnon's response-surface formula, the one `coint` itself uses (decided in Phase 1), so no p-value table is kept.
 - The day: the UTC daily close, matching Bybit's daily candle. The bar still forming is never used.
 
 ## Boundaries
@@ -49,5 +50,4 @@
 
 ## Decisions deferred
 - Rolling versus fixed β: fixed over the window for now. Revisit once the owner has compared both on the Phase 3 charts.
-- Caching reference p-value tables versus a response-surface formula: whichever matches statsmodels' `coint` within tolerance with the least code, chosen in Phase 1.
 - Reversion-check run time: it's a separate command if it's too slow to run inside a refresh. Decided in Phase 4.

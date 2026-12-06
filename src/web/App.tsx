@@ -1,9 +1,162 @@
-// The first screen. Phase 1 replaces this with the product's one most important action.
+import { useEffect, useState } from "react";
+import type { PairRow, Screen } from "../server/screen";
+
+// Every column, named once with the PRD's plain-English words and a one-line hover hint
+// written for someone who is not a statistician. `full` is the stored value shown on hover.
+const COLUMNS: { label: string; hint: string; show: (p: PairRow) => string; full?: (p: PairRow) => string }[] = [
+  {
+    label: "Pair",
+    hint: "Coin A and coin B. The gap between them is A minus the hedge ratio times B.",
+    show: (p) => `${p.symbolA} / ${p.symbolB}`,
+  },
+  {
+    label: "Stretch",
+    hint: "How far apart the pair is right now compared with its normal gap. 2 or more (either sign) means unusually far.",
+    show: (p) => signed(p.stretch.toFixed(2)),
+    full: (p) => String(p.stretch),
+  },
+  {
+    label: "Hedge ratio",
+    hint: "For every $1 of coin A, the matching amount of coin B.",
+    show: (p) => p.beta.toPrecision(4),
+    full: (p) => String(p.beta),
+  },
+  {
+    label: "Cointegrated",
+    hint: "Yes if the pair has a real long-run link, with less than a 5% chance this is luck (one pair tested alone).",
+    show: (p) => (p.cointegrated ? "Yes" : "No"),
+    full: (p) => `p-value ${p.pValue}`,
+  },
+  {
+    label: "Test statistic",
+    hint: "How strongly the data says the gap keeps coming back: more negative is stronger evidence.",
+    show: (p) => p.stat.toFixed(2),
+    full: (p) => String(p.stat),
+  },
+];
+
+const signed = (s: string) => (s.startsWith("-") ? s : `+${s}`);
+const cell = { padding: "0.3rem 0.6rem", borderBottom: "1px solid #ddd", whiteSpace: "nowrap" } as const;
+
 export function App() {
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [minStretch, setMinStretch] = useState("");
+  const [coin, setCoin] = useState("");
+
+  // The last saved screen shows on load, so it survives a restart without a refresh.
+  useEffect(() => {
+    fetch("/api/screen/latest")
+      .then((res) => res.json() as Promise<{ screen: Screen | null }>)
+      .then((body) => setScreen(body.screen))
+      .catch((err) => setError(`Could not load the last screen: ${err}`))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function refresh() {
+    setRefreshing(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/screen/refresh", { method: "POST" });
+      const body = (await res.json().catch(() => ({}))) as { screen?: Screen; error?: string };
+      if (res.ok && body.screen) setScreen(body.screen);
+      else setError(`Refresh failed: ${body.error ?? `HTTP ${res.status}`}. Showing the last screen.`);
+    } catch (err) {
+      setError(`Refresh failed: ${err}. Showing the last screen.`);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const min = Number(minStretch) || 0;
+  const search = coin.trim().toUpperCase();
+  // The server sends pairs sorted by |stretch|; filtering keeps that order.
+  const rows = (screen?.pairs ?? []).filter(
+    (p) => Math.abs(p.stretch) >= min && (!search || p.symbolA.includes(search) || p.symbolB.includes(search)),
+  );
+
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 640, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1>It runs.</h1>
-      <p>Phase 1 of your PRD replaces this screen.</p>
+    <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 1240, margin: "1.5rem auto", padding: "0 1rem" }}>
+      <h1 style={{ marginBottom: "0.5rem" }}>Pair Screener</h1>
+      <p style={{ marginTop: 0 }}>
+        <button type="button" onClick={refresh} disabled={refreshing}>
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </button>
+      </p>
+      {error && (
+        <p role="alert" style={{ color: "#b00020" }}>
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p>Loading the last screen…</p>
+      ) : !screen ? (
+        <p>No screen yet. Click Refresh to screen every pair of the top 20 Bybit USDT perpetuals.</p>
+      ) : (
+        <>
+          <p>
+            Data date: <strong>{screen.dataDate}</strong> (latest daily close, UTC) · Lookback: {screen.lookback} daily
+            closes · {screen.universe.length} coins, {screen.pairs.length} pairs
+          </p>
+          <p>
+            Skipped:{" "}
+            {screen.skipped.length === 0
+              ? "none"
+              : screen.skipped.map((s) => `${s.symbol} (${s.reason})`).join("; ")}
+          </p>
+
+          <p style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+            <label>
+              Minimum stretch{" "}
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                value={minStretch}
+                onChange={(e) => setMinStretch(e.target.value)}
+                style={{ width: "5rem" }}
+              />
+            </label>
+            <label>
+              Coin <input type="search" value={coin} onChange={(e) => setCoin(e.target.value)} placeholder="e.g. BTC" />
+            </label>
+            <span>
+              Showing {rows.length} of {screen.pairs.length} pairs
+            </span>
+          </p>
+
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", minWidth: 760 }}>
+              <thead>
+                <tr>
+                  {COLUMNS.map((c) => (
+                    <th key={c.label} title={c.hint} scope="col" style={{ ...cell, textAlign: "left" }}>
+                      {c.label}{" "}
+                      <span aria-label={c.hint} style={{ color: "#666", cursor: "help" }}>
+                        ?
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={`${p.symbolA}/${p.symbolB}`}>
+                    {COLUMNS.map((c) => (
+                      <td key={c.label} title={c.full?.(p)} style={cell}>
+                        {c.show(p)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </main>
   );
 }
