@@ -69,6 +69,9 @@ export function openDb(path: string): Database {
   for (const [name, type] of PHASE_2_COLUMNS) {
     if (!has.has(name)) db.exec(`ALTER TABLE pair_results ADD COLUMN ${name} ${type}`);
   }
+  // Added in Phase 2b: a screen stores every pair tested (about 149,000) but reads back only the
+  // cointegrated ones, so reading one screen must not scan every screen's rows.
+  db.exec("CREATE INDEX IF NOT EXISTS pair_results_screen ON pair_results(screen_id, score_real)");
   return db;
 }
 

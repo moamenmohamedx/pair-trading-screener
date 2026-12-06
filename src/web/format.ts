@@ -1,4 +1,5 @@
 // Display-only rounding (the stored value is shown in full on hover).
+import type { Progress } from "../server/screen";
 
 const fourDigits = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 });
 
@@ -29,4 +30,23 @@ export function formatHalfLife(days: number | null): string {
 export function formatFull(x: number): string {
   const digits = String(Math.abs(x)).split("e")[0]!.replace(".", "").replace(/^0+/, "").length;
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: Math.max(1, digits), useGrouping: false }).format(x);
+}
+
+/** A count with thousands separators: 148,785. */
+export function formatCount(n: number): string {
+  return n.toLocaleString("en-US");
+}
+
+/** Where a running refresh is, in a few words for the Refresh button. */
+export function progressText(p: Progress): string {
+  switch (p.stage) {
+    case "listing":
+      return "Listing coins";
+    case "fetching":
+      return `Fetching ${formatCount(p.done)}/${formatCount(p.total)} coins`;
+    case "testing":
+      return `Testing pairs ${formatCount(p.done)}/${formatCount(p.total)}`;
+    case "saving":
+      return "Saving";
+  }
 }

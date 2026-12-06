@@ -15,7 +15,7 @@ if (existsSync(path)) {
   db.close();
 }
 console.log(`screen_date: ${screen?.dataDate ?? "none"}`);
-console.log(`pairs_screened: ${screen?.pairs.length ?? 0}`);
+console.log(`pairs_screened: ${screen?.pairsTested ?? 0}`);
 console.log(`pairs_strong: ${screen?.pairs.filter((p) => p.score.label === "Strong").length ?? 0}`);
 console.log(`setups_last_7_days: ${setups}`);
 // Phase 4's reversion check fills this.

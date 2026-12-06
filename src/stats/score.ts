@@ -11,6 +11,9 @@
 // (5 to 7, or 8 or more without the 4 real points).
 // Setup: |stretch| >= 2 and label Strong.
 //
+// A pair with the 4 real points (adjusted p-value < 0.05) is a cointegrated pair: exactly these
+// pairs are listed on the screen, so the server reads them back by `real === LINK_REAL`.
+//
 // This module owns these cut-offs. The UI and `bun run stats` import them, so it must stay
 // free of server imports.
 
@@ -42,9 +45,11 @@ export interface Score {
 }
 
 const SIGNIFICANT = 0.05;
+/** The points on "is the link real" when the adjusted p-value is below 0.05: the listed, cointegrated pairs. */
+export const LINK_REAL = 4;
 
 export function relationshipScore({ pValue, pAdjusted, beta, halves, halfLife }: ScoreInput): Score {
-  const real = pAdjusted < SIGNIFICANT ? 4 : pValue < SIGNIFICANT ? 2 : 0;
+  const real = pAdjusted < SIGNIFICANT ? LINK_REAL : pValue < SIGNIFICANT ? 2 : 0;
   const held = halves.filter((h) => h.pValue < SIGNIFICANT).length;
   const speed =
     halfLife === null ? 0 : halfLife >= 3 && halfLife <= 20 ? 2 : halfLife >= 1 && halfLife <= 30 ? 1 : 0;
@@ -52,7 +57,7 @@ export function relationshipScore({ pValue, pAdjusted, beta, halves, halfLife }:
     (h) => Math.sign(h.beta) === Math.sign(beta) && Math.abs(h.beta - beta) <= 0.25 * Math.abs(beta),
   ).length;
   const total = real + held + speed + steady;
-  const label: Label = total >= 8 && real === 4 ? "Strong" : total <= 4 ? "Weak" : "Moderate";
+  const label: Label = total >= 8 && real === LINK_REAL ? "Strong" : total <= 4 ? "Weak" : "Moderate";
   return { real, held, speed, steady, total, label };
 }
 

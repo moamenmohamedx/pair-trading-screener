@@ -16,12 +16,13 @@
 
 ## Shape
 - Browser UI -> HTTP API under `/api` -> one SQLite file. Only the server talks to Bybit.
-- `src/server/app.ts`: the API: refresh a screen, read the latest screen, read one pair's detail, plus `/health`.
+- `src/server/app.ts`: the API: refresh a screen (one at a time) and read its progress while it runs, read the latest screen, read one pair's detail, plus `/health`.
 - `src/server/db.ts`: the SQLite file and its tables (schema changes are additive), and `EVENT_TYPES`.
 - `src/server/main.ts`: production entry; `PORT`, `DATA_DIR` (default `data/`).
-- `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear instruments-info and tickers for the universe, daily klines for closes). The universe is trading USDT perpetuals on crypto only (Bybit's stock, ETF, commodity and forex perpetuals are left out by their `symbolType`), ranked by 24-hour turnover. It returns data or a typed failure, never throws into a route.
+- `src/server/bybit.ts`: the Bybit market-data client (public v5 market endpoints: linear instruments-info for the universe, daily klines for closes). The universe is every trading USDT perpetual on crypto (Bybit's stock, ETF, commodity and forex perpetuals are left out by their `symbolType`), in alphabetical order. Request starts are spaced 25 ms apart across the client (at most 40 a second; Bybit allows 120). A rate-limited answer (HTTP 429 or retCode 10006) is waited out and retried, and is not a failure; a network error, timeout or 5xx is tried 3 times. It returns data or a typed failure, never throws into a route; a failure marked `down` means Bybit as a whole could not be reached or refused access.
 - `src/stats/`: pure statistics functions, with no I/O: OLS hedge ratio, ADF and the Engle-Granger cointegration test, p-values, multiple-testing adjustment (Benjamini–Hochberg, `fdr.ts`), z-score, half-life (`halflife.ts`), the relationship score with its label and the setup rule (`score.ts`), and one pair through all of them (`pair.ts`). One module per concept, each with its own test against the reference answers.
-- `src/server/screen.ts`: runs a screen: universe -> closes (stored ones reused, only missing days fetched) -> every pair through `src/stats/` -> the adjusted p-value and score across all pairs -> stored results.
+- `src/server/screen.ts`: runs a screen: universe -> closes (stored ones reused, only missing days fetched, 8 coins at a time) -> every pair through `src/stats/` -> the adjusted p-value and score across all pairs -> stored results, reporting its progress as it goes. Every pair is stored; a screen read back holds only the cointegrated pairs and the count of pairs tested.
+- `src/server/pairs.ts` and `pairs-worker.ts`: every pair through `analysePair`, shared out across Bun Workers (about 149,000 pairs at about 1.3 ms each is over three minutes on one thread).
 - `src/web/`: the React UI. `App.tsx` holds the screener table; the pair detail view arrives in Phase 3.
 - `reference/`: `generate.py` and the JSON reference answers it writes (`cases.json`), which are committed, plus `answers.ts`, which loads them and holds the tolerance for the tests. Fixed input series live in the JSON too.
 - `scripts/stats.ts`: the bet's command; prints the same five lines with an empty database. `scripts/dev.ts`: the dev servers.
@@ -30,8 +31,8 @@
 
 ## Data
 - **Candle:** symbol, day (UTC date of the daily close), close. Fetched once and reused; a refresh only adds missing days.
-- **Screen:** one per data date: the date, the lookback window, the universe used and the coins skipped (with the reason). A second refresh on the same data date replaces it.
-- **Pair result:** belongs to a screen; the two symbols, β, test statistic, p-value (raw and adjusted), cointegrated flag, z-score, half-life, the first- and second-half p-values and β, the relationship score with the points of each of its four checks, and the label (Strong, Moderate, Weak).
+- **Screen:** one per data date: the date, the lookback window, the universe used and the coins skipped (with the reason). A second refresh on the same data date replaces it. Its pairs are every pair of its universe; the API sends only the cointegrated ones (4 points on "is the link real") and how many were tested.
+- **Pair result:** belongs to a screen, one for every pair tested, cointegrated or not; the two symbols, β, test statistic, p-value (raw and adjusted), cointegrated flag, z-score, half-life, the first- and second-half p-values and β, the relationship score with the points of each of its four checks, and the label (Strong, Moderate, Weak).
 - **Event:** typed and timestamped (`EVENT_TYPES`), starting with `screen_completed`.
 - **Reversion check (Phase 4):** when it ran, its window, and the flagged and random reversion rates.
 
@@ -44,7 +45,7 @@
 
 ## Boundaries
 - No secrets: Bybit's public market data needs no key. There is no `.env` beyond `PORT` and `DATA_DIR`.
-- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. A refresh that cannot screen the full number of coins (100) is a failure too, and saves nothing. Requests to Bybit time out after 10 seconds each and respect Bybit's rate limits; the server itself has no idle timeout, because a refresh takes longer than Bun's default 10 seconds.
+- Bybit down or blocked: the refresh reports the failure in the UI and keeps showing the last screen with its date. Bybit is down for a refresh when a request fails 3 times (network error, timeout or 5xx), answers HTTP 403 (Bybit's ban for too many requests, or a blocked region; never retried, because retrying extends the ban), or stays rate-limited for 2 minutes. Such a refresh stops, saves no screen and keeps the closes stored so far. A failure for one coin (Bybit refuses that symbol, or sends an unreadable candle) skips only that coin, with its reason. Requests to Bybit time out after 10 seconds each and respect Bybit's rate limits; the server itself has no idle timeout, because a refresh takes longer than Bun's default 10 seconds.
 - Tests never call Bybit: the client is replaced with a fake that serves fixed closes.
 - Local only: the server binds to `127.0.0.1`; no auth, because it is single user on localhost.
 
