@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+.DS_Store
+
+# Personal Claude Code toolkit stays local; only the factory's skills are committed.
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/archon-cli/
+!.claude/skills/archon-software-factory/
+__pycache__/
