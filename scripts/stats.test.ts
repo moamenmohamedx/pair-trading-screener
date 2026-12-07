@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../src/server/db";
 import { fakeMarket, walk } from "../src/server/fake-market";
-import { dataDateAt, runScreen, saveScreen, type PairRow } from "../src/server/screen";
+import { dataDateAt } from "../src/server/day";
+import { runScreen, saveScreen, type PairRow } from "../src/server/screen";
 import type { Label } from "../src/stats/score";
 
 const stats = (dataDir: string) =>

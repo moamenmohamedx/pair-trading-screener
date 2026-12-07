@@ -17,6 +17,8 @@ export const NO_FILTERS: Filters = { minStretch: "", minScore: "", label: "", mi
 export type SortKey =
   | "pair"
   | "stretch"
+  | "stat"
+  | "pValue"
   | "score"
   | "label"
   | "real"
@@ -36,6 +38,49 @@ export const SETUPS: { filters: Filters; sort: Sort } = {
   filters: { ...NO_FILTERS, minStretch: String(SETUP_MIN_STRETCH), label: "Strong" },
   sort: { key: "stretch", dir: "desc" },
 };
+
+/** Setups is on while both of its filters are set as SETUPS sets them. */
+export function setupsOn(f: Filters): boolean {
+  return f.minStretch === SETUPS.filters.minStretch && f.label === SETUPS.filters.label;
+}
+
+/** Setups on or off, keeping every other filter (a coin search survives the toggle). */
+export function withSetups(f: Filters, on: boolean): Filters {
+  const from = on ? SETUPS.filters : NO_FILTERS;
+  return { ...f, minStretch: from.minStretch, label: from.label };
+}
+
+/** A filter shown as a removable chip; the days range is one chip, and so is Setups. */
+export type ChipKey = "setups" | "minStretch" | "minScore" | "label" | "halfLife" | "coin";
+export interface Chip {
+  key: ChipKey;
+  text: string;
+}
+
+/** The filters in use, in plain English, in the filter bar's order. */
+export function activeChips(f: Filters): Chip[] {
+  const chips: Chip[] = [];
+  const setups = setupsOn(f);
+  if (setups) chips.push({ key: "setups", text: "Setups" });
+  if (!setups && f.minStretch.trim()) chips.push({ key: "minStretch", text: `Stretch ≥ ${f.minStretch.trim()}` });
+  if (f.minScore.trim()) chips.push({ key: "minScore", text: `Score ≥ ${f.minScore.trim()}` });
+  if (!setups && f.label) chips.push({ key: "label", text: f.label });
+  const from = f.minHalfLife.trim();
+  const to = f.maxHalfLife.trim();
+  if (from || to) {
+    const range = from && to ? `${from}–${to}` : from ? `≥ ${from}` : `≤ ${to}`;
+    chips.push({ key: "halfLife", text: `Days to half-close ${range}` });
+  }
+  if (f.coin.trim()) chips.push({ key: "coin", text: `Coin: ${f.coin.trim().toUpperCase()}` });
+  return chips;
+}
+
+/** The filters without one chip. */
+export function removeChip(f: Filters, key: ChipKey): Filters {
+  if (key === "setups") return withSetups(f, false);
+  if (key === "halfLife") return { ...f, minHalfLife: "", maxHalfLife: "" };
+  return { ...f, [key]: NO_FILTERS[key] };
+}
 
 const limit = (s: string) => (s.trim() === "" ? null : Number(s));
 
@@ -61,10 +106,15 @@ export function filterRows(pairs: readonly PairRow[], f: Filters): PairRow[] {
   );
 }
 
+/** A pair's id, the same across screens: "ADAUSDT/SOLUSDT". */
+export const pairId = (p: Pick<PairRow, "symbolA" | "symbolB">) => `${p.symbolA}/${p.symbolB}`;
+
 const LABEL_RANK: Record<Label, number> = { Weak: 0, Moderate: 1, Strong: 2 };
 const SORT_VALUE: Record<SortKey, (p: PairRow) => number | string | null> = {
-  pair: (p) => `${p.symbolA}/${p.symbolB}`,
+  pair: pairId,
   stretch: (p) => Math.abs(p.stretch),
+  stat: (p) => p.stat,
+  pValue: (p) => p.pValue,
   score: (p) => p.score.total,
   label: (p) => LABEL_RANK[p.score.label],
   real: (p) => p.score.real,
@@ -80,10 +130,12 @@ const SORT_VALUE: Record<SortKey, (p: PairRow) => number | string | null> = {
 export function sortRows(rows: readonly PairRow[], { key, dir }: Sort): PairRow[] {
   const value = SORT_VALUE[key];
   const sign = dir === "asc" ? 1 : -1;
-  return [...rows].sort((x, y) => {
-    const a = value(x);
-    const b = value(y);
-    if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
-    return sign * (a < b ? -1 : a > b ? 1 : 0);
-  });
+  // Each row's value is worked out once, not in every comparison: fast enough at 10,000 rows.
+  return rows
+    .map((row) => ({ row, v: value(row) }))
+    .sort(({ v: a }, { v: b }) => {
+      if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+      return sign * (a < b ? -1 : a > b ? 1 : 0);
+    })
+    .map(({ row }) => row);
 }
