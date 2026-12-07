@@ -1,6 +1,6 @@
 import { flexRender, getCoreRowModel, useReactTable, type SortingState, type Updater, type VisibilityState } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { PairRow } from "../../server/screen";
 import { cn } from "../cn";
 import { COLUMNS } from "../columns";
@@ -57,11 +57,19 @@ export function PairTable({
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The rows start below the sticky header, in the same scroll element, and the header covers
+  // the top of the view: the virtualiser offsets every row by its height and keeps a selected
+  // row clear of it, so ↑/↓ always leave the selected row fully in view.
+  const headerRef = useRef<HTMLTableSectionElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useLayoutEffect(() => setHeaderHeight(headerRef.current?.offsetHeight ?? 0), []);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 10,
+    scrollMargin: headerHeight,
+    scrollPaddingStart: headerHeight,
   });
 
   // The selected row stays in view as ↑/↓ move it.
@@ -72,13 +80,14 @@ export function PairTable({
 
   const columns = table.getVisibleLeafColumns();
   const items = virtualizer.getVirtualItems();
-  const before = items[0]?.start ?? 0;
-  const after = virtualizer.getTotalSize() - (items[items.length - 1]?.end ?? 0);
+  // Row positions count from the top of the scroll element; the spacers count from below the header.
+  const before = (items[0]?.start ?? headerHeight) - headerHeight;
+  const after = virtualizer.getTotalSize() - ((items[items.length - 1]?.end ?? headerHeight) - headerHeight);
 
   return (
     <div ref={scrollRef} className="mx-4 mb-4 min-h-0 flex-1 overflow-auto rounded-panel border border-border bg-surface">
       <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: table.getTotalSize() }}>
-        <thead>
+        <thead ref={headerRef}>
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => {
